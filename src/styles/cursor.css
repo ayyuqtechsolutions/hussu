@@ -1,0 +1,150 @@
+/* ==========================================================================
+   Site-wide cursor (fine pointer only): gradient dot, trail canvas, hover ring.
+   Colours match src/config/cursor.ts. Every layer ignores the pointer.
+   ========================================================================== */
+
+html.has-custom-cursor,
+html.has-custom-cursor * {
+  cursor: none !important;
+}
+html.has-custom-cursor :is(input, textarea, [contenteditable="true"]) {
+  cursor: auto !important;
+}
+
+.cursor {
+  --cursor-green: #22e58f;
+  --cursor-red: #ff3b5c;
+  --cursor-dot: 10px;
+  --cursor-ring: 46px;
+  --cursor-ease: cubic-bezier(0.16, 1, 0.3, 1);
+  position: fixed;
+  inset: 0;
+  z-index: 10000;
+  pointer-events: none;
+  contain: strict;
+}
+
+.cursor-trail {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  width: 100vw;
+  height: 100vh;
+  pointer-events: none;
+}
+
+.cursor__dot,
+.cursor__ring {
+  position: absolute;
+  top: 0;
+  left: 0;
+  will-change: transform;
+}
+
+/* ---------- Dot ---------- */
+
+.cursor__dot-core {
+  position: absolute;
+  top: calc(var(--cursor-dot) / -2);
+  left: calc(var(--cursor-dot) / -2);
+  width: var(--cursor-dot);
+  height: var(--cursor-dot);
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--cursor-green) 12%, var(--cursor-red) 88%);
+  background: linear-gradient(in oklch 135deg, var(--cursor-green) 12%, var(--cursor-red) 88%);
+  box-shadow:
+    -1px -1px 6px rgb(34 229 143 / 0.55),
+    1px 1px 7px rgb(255 59 92 / 0.45);
+  transition:
+    scale 0.45s var(--cursor-ease),
+    opacity 0.3s ease;
+}
+
+/* ---------- Hover ring ---------- */
+
+.cursor__ring-body {
+  position: absolute;
+  top: calc(var(--cursor-ring) / -2);
+  left: calc(var(--cursor-ring) / -2);
+  width: var(--cursor-ring);
+  height: var(--cursor-ring);
+  border-radius: 50%;
+  /* A faint lens: brighter top-left, the two colours glowing round the rim. */
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.2), transparent 46%),
+    radial-gradient(circle at 50% 50%, rgb(34 229 143 / 0.07), rgb(255 59 92 / 0.09) 70%, transparent 71%);
+  box-shadow:
+    -3px -2px 16px -5px rgb(34 229 143 / 0.6),
+    3px 3px 18px -6px rgb(255 59 92 / 0.55);
+  opacity: 0;
+  scale: calc(var(--cursor-dot) / var(--cursor-ring));
+  transition:
+    scale 0.55s var(--cursor-ease),
+    opacity 0.35s ease;
+}
+.cursor__ring-edge {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  padding: 1.5px;
+  background: conic-gradient(var(--cursor-green), var(--cursor-red), var(--cursor-green));
+  background: conic-gradient(in oklch, var(--cursor-green), var(--cursor-red), var(--cursor-green));
+  -webkit-mask:
+    linear-gradient(#000 0 0) content-box,
+    linear-gradient(#000 0 0);
+  -webkit-mask-composite: xor;
+  mask:
+    linear-gradient(#000 0 0) content-box exclude,
+    linear-gradient(#000 0 0);
+  animation: cursor-spin 3.6s linear infinite;
+  animation-play-state: paused;
+}
+@keyframes cursor-spin {
+  to { rotate: 360deg; }
+}
+
+/* ---------- States ---------- */
+
+.cursor[data-state="hidden"] .cursor__dot-core,
+.cursor[data-state="text"] .cursor__dot-core {
+  opacity: 0;
+  scale: 0.3;
+}
+.cursor[data-state="hover"] .cursor__dot-core {
+  scale: 0.6;
+}
+.cursor[data-state="hover"] .cursor__ring-body {
+  opacity: 1;
+  scale: 1;
+}
+.cursor[data-state="hover"] .cursor__ring-edge {
+  animation-play-state: running;
+}
+.cursor[data-pressed="true"] .cursor__dot-core {
+  scale: 0.55;
+}
+/* Pressing an interactive element squeezes the open ring. */
+.cursor[data-state="hover"][data-pressed="true"] .cursor__ring-body {
+  scale: 0.84;
+  transition-duration: 0.12s;
+}
+
+/* ---------- On the bedroom's light background ---------- */
+
+html.env-light .cursor__dot-core {
+  box-shadow:
+    0 0 0 1.5px rgb(255 255 255 / 0.9),
+    -1px -1px 6px rgb(34 229 143 / 0.5),
+    1px 1px 7px rgb(255 59 92 / 0.4);
+}
+html.env-light .cursor__ring-body {
+  background:
+    radial-gradient(circle at 34% 28%, rgb(255 255 255 / 0.45), transparent 46%),
+    radial-gradient(circle at 50% 50%, rgb(23 19 15 / 0.05), rgb(23 19 15 / 0.08) 70%, transparent 71%);
+}
+
+/* ---------- Reduced motion: no easing, no spin ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .cursor__ring-edge { animation: none; }
+}

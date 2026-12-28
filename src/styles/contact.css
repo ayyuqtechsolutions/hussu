@@ -1,0 +1,131 @@
+/* ==========================================================================
+   Contact section (Stage 8): the big cue that points the way, and the links laid over the book's
+   writing. The book itself is 3D: components/universe/contact.
+   ========================================================================== */
+
+/* ---------- "Scroll down to contact section" ---------- */
+
+.uni-cue {
+  position: absolute;
+  left: 50%;
+  bottom: calc(max(2rem, env(safe-area-inset-bottom)) + 1.7rem);
+  translate: -50% 0;
+  display: flex;
+  align-items: center;
+  gap: 0.8rem;
+  min-height: 2.75rem;
+  padding: 0 0.75rem;
+  margin: 0;
+  color: #fff;
+  font-family: var(--font-schibsted), ui-sans-serif, system-ui, sans-serif;
+  font-size: clamp(1.15rem, 0.8rem + 1.25vw, 1.95rem);
+  font-weight: 850;
+  line-height: 1;
+  letter-spacing: -0.01em;
+  white-space: nowrap;
+  text-shadow: 0 0 18px rgb(4 5 11 / 0.95), 0 1px 3px rgb(4 5 11 / 0.9);
+  opacity: 0;
+  visibility: hidden;
+  transition: opacity 0.45s ease, visibility 0s linear 0.45s;
+}
+.uni-root[data-settled="true"] .uni-cue[data-visible="true"] {
+  opacity: 1;
+  visibility: inherit;
+  transition: opacity 0.7s ease 0.15s, visibility 0s;
+}
+.uni-cue__arrow {
+  width: 1.05em;
+  height: 0.9em;
+  flex: none;
+  color: #ffcf7a;
+  animation: uni-cue-nod 1.9s ease-in-out infinite;
+}
+@keyframes uni-cue-nod {
+  50% { transform: translateY(0.3rem); }
+}
+
+/* Phones: a little lower, clear of the resting rocket. */
+@media (max-width: 599px) {
+  .uni-cue { bottom: calc(max(2rem, env(safe-area-inset-bottom)) + 0.85rem); }
+}
+/* Phones on their side: bottom right, clear of the stars. */
+@media (max-height: 520px) and (min-aspect-ratio: 1/1) {
+  .uni-cue {
+    left: auto;
+    right: var(--gutter, 1.5rem);
+    bottom: 1.3rem;
+    translate: none;
+    font-size: 1.05rem;
+    padding: 0;
+  }
+}
+
+/* The universe's own words leave with its stars. */
+.uni-intro,
+.uni-section-label {
+  transition: opacity 0.5s ease;
+}
+.uni-root[data-away="true"] .uni-chrome > :is(.uni-intro, .uni-section-label) {
+  opacity: 0;
+}
+
+/* ---------- Links over the book's writing ---------- */
+
+.uni-book-links {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  pointer-events: none;
+  visibility: hidden;
+}
+.uni-book-links[data-live="true"] {
+  visibility: inherit;
+}
+.uni-book-links ul {
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.uni-book-links a {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: auto;
+  border-radius: 4px;
+  -webkit-tap-highlight-color: transparent;
+}
+.uni-book-links a:focus-visible {
+  outline: 2px solid #7a1c22;
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .uni-cue__arrow { animation: none; }
+}
+
+/* ---------- Heading above the book ---------- */
+
+.contact-heading {
+  position: absolute;
+  top: max(1.15rem, env(safe-area-inset-top));
+  left: 0;
+  right: 0;
+  margin: 0;
+  text-align: center;
+  font-family: var(--font-poster);
+  font-size: clamp(1.15rem, min(1rem + 1.9vw, 6vh), 2.9rem);
+  font-weight: 500;
+  line-height: 1.05;
+  letter-spacing: 0.01em;
+  color: var(--uni-ink);
+  text-shadow: 0 0 22px rgb(4 5 11 / 0.95);
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+}
+@media (max-width: 899px) and (orientation: portrait) {
+  .contact-heading { top: calc(max(1rem, env(safe-area-inset-top)) + 3.4rem); font-size: clamp(1.9rem, 1rem + 4.4vw, 3rem); }
+}
+@media (max-height: 520px) {
+  .contact-heading { top: 0.25rem; }
+}

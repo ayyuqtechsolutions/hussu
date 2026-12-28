@@ -1,0 +1,387 @@
+/* ==========================================================================
+   Bedroom arrival: screen-space light (.entry-fx) and the smoky introduction
+   box (.smk). Layers: backdrop z0 -> 3D canvas z10 -> entry light z15 ->
+   overlay (heading, intro box, notepad) z20 -> info panel z30.
+   Only transform / opacity are animated, except a brief blur while the box
+   condenses out of the smoke.
+   ========================================================================== */
+
+/* ---------- Screen-space light during the arrival ---------- */
+
+.entry-fx {
+  position: absolute;
+  inset: 0;
+  z-index: 15;
+  overflow: hidden;
+  pointer-events: none;
+}
+.entry-fx i {
+  position: absolute;
+  display: block;
+}
+
+/* The edges dim while the energy gathers. */
+.entry-fx__vignette {
+  inset: 0;
+  background: radial-gradient(75% 70% at 50% 52%, transparent 45%, rgb(23 19 15 / 0.38));
+  opacity: 0;
+  transition: opacity 0.9s ease;
+}
+.entry-fx[data-phase="build"] .entry-fx__vignette {
+  opacity: 1;
+  transition: opacity 2.2s cubic-bezier(0.45, 0, 0.85, 0.6);
+}
+.entry-fx[data-phase="blast"] .entry-fx__vignette {
+  transition: opacity 1.6s ease;
+}
+
+/* The flash at the blast. */
+.entry-fx__flash {
+  inset: -10%;
+  background: radial-gradient(closest-side, rgb(255 246 220 / 0.95), rgb(255 197 51 / 0.45) 40%, transparent 75%);
+  opacity: 0;
+}
+.entry-fx[data-phase="blast"] .entry-fx__flash {
+  animation: entry-flash 1.6s cubic-bezier(0.2, 0.7, 0.3, 1) both;
+}
+@keyframes entry-flash {
+  0% { opacity: 0; scale: 0.6; }
+  8% { opacity: 0.62; scale: 1; }
+  100% { opacity: 0; scale: 1.25; }
+}
+
+/* Two shockwave rings, rushing outward past the screen's edges. */
+.entry-fx__wave {
+  left: 50%;
+  top: 54%;
+  width: 40vmin;
+  height: 40vmin;
+  margin: -20vmin 0 0 -20vmin;
+  border-radius: 50%;
+  border: 2px solid rgb(255 214 140 / 0.9);
+  box-shadow:
+    0 0 1.6rem rgb(255 197 51 / 0.45),
+    inset 0 0 1.4rem rgb(229 51 42 / 0.25);
+  opacity: 0;
+}
+.entry-fx[data-phase="blast"] .entry-fx__wave {
+  animation: entry-wave 1.8s cubic-bezier(0.1, 0.6, 0.25, 1) both;
+}
+.entry-fx[data-phase="blast"] .entry-fx__wave--late {
+  border-width: 1px;
+  animation-delay: 0.25s;
+  animation-duration: 2.3s;
+}
+@keyframes entry-wave {
+  0% { opacity: 0; scale: 0.15; }
+  10% { opacity: 0.85; }
+  100% { opacity: 0; scale: 4.2; }
+}
+
+/* ---------- Smoky introduction box ---------- */
+
+.smk {
+  --smk-ink: #f6ecd6;
+  --smk-gold: #ffc533;
+  --smk-cut: 1.1em; /* chamfered corners */
+  position: absolute;
+  left: var(--env-pad);
+  top: 31%;
+  width: calc(var(--env-w) * 1.04);
+  font-size: var(--env-fs);
+  --tx: 0;
+  --ty: 0;
+  --lift: 0;
+  transition:
+    opacity 0.5s ease,
+    translate 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.env-root[data-dim="true"] .smk {
+  opacity: 0;
+  translate: -2.5rem 0;
+}
+
+/* Hidden until the room has landed, then it condenses out of the smoke. */
+.smk__enter {
+  opacity: 0;
+}
+.env-root[data-intro="true"] .smk__enter {
+  opacity: 1;
+  animation: smk-emerge 2.4s cubic-bezier(0.22, 1, 0.36, 1) backwards;
+}
+@keyframes smk-emerge {
+  0% { opacity: 0; transform: translate3d(-0.6rem, 1.4rem, 0) scale(0.86); filter: blur(14px); }
+  45% { opacity: 1; filter: blur(3px); }
+  100% { filter: blur(0); }
+}
+
+.smk__float {
+  position: relative;
+  perspective: 1300px;
+  perspective-origin: 95% 50%;
+  animation: smk-float 8s ease-in-out infinite alternate;
+}
+@keyframes smk-float {
+  from { transform: translate3d(0, -0.55em, 0) rotate(-0.35deg); }
+  to   { transform: translate3d(0, 0.55em, 0) rotate(0.45deg); }
+}
+
+.smk__body {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(9deg + var(--ty) * 1deg)) rotateX(calc(2.5deg + var(--tx) * 1deg))
+    rotateZ(-0.8deg) translateZ(calc(var(--lift) * 24px));
+}
+
+/* Lit edge: a ring of travelling warm light, seen through a 1px chamfered border. */
+.smk__frame {
+  position: relative;
+  padding: 1px;
+  overflow: hidden;
+  clip-path: polygon(
+    var(--smk-cut) 0, calc(100% - var(--smk-cut)) 0, 100% var(--smk-cut),
+    100% calc(100% - var(--smk-cut)), calc(100% - var(--smk-cut)) 100%,
+    var(--smk-cut) 100%, 0 calc(100% - var(--smk-cut)), 0 var(--smk-cut)
+  );
+  background: rgb(255 214 140 / 0.22);
+}
+.smk__frame::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 180%;
+  aspect-ratio: 1;
+  translate: -50% -50%;
+  background: conic-gradient(
+    rgb(255 226 160 / 1),
+    rgb(255 197 51 / 0) 18%,
+    rgb(243 233 210 / 0.25) 40%,
+    rgb(229 51 42 / 0.5) 58%,
+    rgb(255 197 51 / 0) 72%,
+    rgb(255 226 160 / 1)
+  );
+  animation: smk-edge 9s linear infinite;
+}
+@keyframes smk-edge {
+  to { rotate: 360deg; }
+}
+
+.smk__surface {
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  clip-path: inherit;
+  background:
+    radial-gradient(110% 70% at 18% 0%, rgb(255 197 51 / 0.13), transparent 58%),
+    radial-gradient(90% 60% at 100% 100%, rgb(229 51 42 / 0.12), transparent 62%),
+    linear-gradient(165deg, #241e18, #110e0b 58%, #1a1510);
+  box-shadow: inset 0 0 2.5em rgb(0 0 0 / 0.6);
+}
+
+/* Smoke drifting inside the surface: one pre-rendered noise image, moved only. */
+.smk__smoke {
+  position: absolute;
+  inset: -60%;
+  z-index: 0;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='420' height='420'%3E%3Cfilter id='s' x='0' y='0'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.011' numOctaves='4' seed='4' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 0.95 0 0 0 0 0.9 0 0 0 0 0.82 1.6 0 0 0 -0.62'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23s)'/%3E%3C/svg%3E");
+  background-size: 420px 420px;
+  opacity: 0.2;
+  mix-blend-mode: screen;
+  pointer-events: none;
+}
+.smk__smoke--a { animation: smk-drift-a 26s ease-in-out infinite alternate; }
+.smk__smoke--b {
+  opacity: 0.13;
+  background-size: 300px 300px;
+  animation: smk-drift-b 34s ease-in-out infinite alternate;
+}
+@keyframes smk-drift-a { from { transform: translate3d(-6%, 3%, 0); } to { transform: translate3d(7%, -5%, 0); } }
+@keyframes smk-drift-b { from { transform: translate3d(5%, 4%, 0) rotate(8deg); } to { transform: translate3d(-6%, -3%, 0) rotate(-4deg); } }
+
+/* A soft reflection that slides as the box leans. */
+.smk__glint {
+  position: absolute;
+  inset: -30%;
+  z-index: 0;
+  background: linear-gradient(118deg, transparent 40%, rgb(255 240 210 / 0.08) 48%, transparent 56%);
+  transform: translateX(calc(var(--ty) * -1.6%));
+  pointer-events: none;
+}
+
+.smk__content {
+  position: relative;
+  z-index: 1;
+  padding: 1.6em 1.45em 1.35em;
+  color: var(--smk-ink);
+}
+.smk__heading {
+  margin: 0 0 0.7em;
+  font-family: var(--font-poster);
+  font-style: italic;
+  font-weight: 800;
+  font-size: 1.82em;
+  line-height: 1.02;
+  letter-spacing: -0.01em;
+  color: #fff3da;
+  text-shadow:
+    0 0 0.55em rgb(255 197 51 / 0.32),
+    0 0 1.6em rgb(229 51 42 / 0.18);
+}
+.smk__text {
+  margin: 0;
+  font-family: var(--font-sans, "Schibsted Grotesk", system-ui, sans-serif);
+  font-size: 0.9em;
+  line-height: 1.62;
+  color: rgb(246 236 214 / 0.86);
+}
+.smk__caption {
+  position: relative;
+  margin: 1.25em 0 0;
+  padding-top: 0.95em;
+  color: var(--smk-gold);
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.66em;
+  letter-spacing: 0.22em;
+  line-height: 1.5;
+}
+.smk__caption::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: 70%;
+  height: 1px;
+  background: linear-gradient(to right, rgb(255 197 51 / 0.7), transparent);
+}
+
+/* Text lines settle in one after another as the box arrives. */
+.smk-line {
+  opacity: 0;
+}
+.env-root[data-intro="true"] .smk-line {
+  opacity: 1;
+  animation: smk-line 1.2s calc(0.95s + var(--l, 0) * 0.25s) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes smk-line {
+  from { opacity: 0; transform: translateY(6px); filter: blur(5px); }
+}
+
+/* Brass corner brackets just outside the frame. */
+.smk__corner {
+  position: absolute;
+  width: 0.95em;
+  height: 0.95em;
+  border: 0 solid rgb(184 130 40 / 0.85);
+}
+.smk__corner--tl { top: -0.45em; left: -0.45em; border-top-width: 1.5px; border-left-width: 1.5px; }
+.smk__corner--tr { top: -0.45em; right: -0.45em; border-top-width: 1.5px; border-right-width: 1.5px; }
+.smk__corner--bl { bottom: -0.45em; left: -0.45em; border-bottom-width: 1.5px; border-left-width: 1.5px; }
+.smk__corner--br { bottom: -0.45em; right: -0.45em; border-bottom-width: 1.5px; border-right-width: 1.5px; }
+
+/* Warm aura behind the box. */
+.smk__aura {
+  position: absolute;
+  inset: -12% -16%;
+  background: radial-gradient(closest-side, rgb(255 197 51 / 0.22), rgb(229 51 42 / 0.06) 60%, transparent);
+  opacity: 0.8;
+}
+
+/* Smoke around the edges: dense while the box emerges, then a slow drift. */
+.smk__haze {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+.smk__wisp {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  aspect-ratio: 1.6;
+  margin: calc(var(--s) / -3.2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(40 33 27 / 0.55), rgb(40 33 27 / 0.2) 55%, transparent);
+  opacity: 0;
+}
+.smk__wisp--1 { --x: 4%;  --y: 8%;  --s: 62%; --o: 0.55; --dx: -0.8em; --dy: -0.5em; }
+.smk__wisp--2 { --x: 96%; --y: 18%; --s: 54%; --o: 0.45; --dx: 0.9em;  --dy: -0.3em; }
+.smk__wisp--3 { --x: 100%; --y: 70%; --s: 58%; --o: 0.4; --dx: 0.7em;  --dy: 0.6em; }
+.smk__wisp--4 { --x: 10%; --y: 96%; --s: 66%; --o: 0.5;  --dx: -0.6em; --dy: 0.8em; }
+.smk__wisp--5 { --x: 55%; --y: 104%; --s: 72%; --o: 0.42; --dx: 0.3em;  --dy: 1em; }
+.smk__wisp--6 { --x: -4%; --y: 52%; --s: 50%; --o: 0.38; --dx: -1em;  --dy: 0.2em; }
+
+.env-root[data-intro="true"] .smk__wisp {
+  animation:
+    smk-wisp-in 3.4s cubic-bezier(0.2, 0.6, 0.3, 1) both,
+    smk-wisp-drift 11s 3.4s ease-in-out infinite alternate;
+}
+.env-root[data-intro="true"] .smk__wisp:nth-child(even) {
+  animation-duration: 3.8s, 13s;
+  animation-delay: 0s, 3.8s;
+}
+@keyframes smk-wisp-in {
+  0% { opacity: 0; transform: translate3d(calc(var(--dx) * -3), calc(var(--dy) * -3), 0) scale(2.1); }
+  25% { opacity: 1; }
+  100% { opacity: var(--o); transform: translate3d(0, 0, 0) scale(1); }
+}
+@keyframes smk-wisp-drift {
+  from { opacity: var(--o); transform: translate3d(0, 0, 0) scale(1); }
+  to   { opacity: calc(var(--o) * 0.6); transform: translate3d(var(--dx), var(--dy), 0) scale(1.18); }
+}
+
+.smk__shadow {
+  position: absolute;
+  left: 10%;
+  right: 10%;
+  bottom: -2.4em;
+  height: 1.3em;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(23 19 15 / 0.36), transparent);
+  animation: smk-shadow 8s ease-in-out infinite alternate;
+}
+@keyframes smk-shadow {
+  from { transform: scale(0.9); opacity: 0.75; }
+  to   { transform: scale(1.04); opacity: 1; }
+}
+
+/* ---------- Responsive (same places the old screen used, clear of the room) ---------- */
+
+@media (max-aspect-ratio: 4/5) {
+  .smk {
+    top: calc(2% + clamp(5rem, 17vw, 7.6rem));
+    left: var(--env-pad);
+    right: var(--env-pad);
+    width: auto;
+    --smk-cut: 0.8em;
+  }
+  .smk__heading { font-size: 1.35em; margin-bottom: 0.45em; }
+  .smk__content { padding: 1.05em 1.15em 0.95em; }
+  .smk__text { font-size: 0.95em; line-height: 1.5; }
+  .smk__caption { margin-top: 0.8em; padding-top: 0.6em; }
+  .smk__body { transform: rotateX(calc(1.5deg + var(--tx) * 1deg)) rotateY(calc(var(--ty) * 1deg)); }
+}
+@media (max-aspect-ratio: 4/5) and (max-height: 720px) {
+  .smk { top: calc(2% + 4.2rem); }
+  .smk__text { font-size: 0.9em; line-height: 1.42; }
+  .smk__content { padding: 0.85em 1em 0.75em; }
+}
+@media (max-aspect-ratio: 4/5) and (min-width: 600px) {
+  .smk { left: auto; right: var(--env-pad); width: min(46%, 25rem); top: 2.6%; }
+}
+/* Landscape phones are too short for the side elements. */
+@media (min-aspect-ratio: 4/5) and (max-height: 520px) {
+  .smk { display: none; }
+}
+
+/* ---------- Reduced motion: simply there, nothing moves ---------- */
+
+@media (prefers-reduced-motion: reduce) {
+  .smk { transition: none; }
+  .smk *,
+  .smk *::before,
+  .entry-fx * { animation: none !important; }
+  .env-root[data-intro="true"] .smk__wisp { opacity: var(--o); }
+  .entry-fx { display: none; }
+}

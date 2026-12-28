@@ -1,0 +1,69 @@
+/* ==========================================================================
+   The one page-long scroll (see components/layout/ExperienceShell.tsx).
+   The scroller fills the window, so a phone's address bar never resizes the
+   3D scenes mid-journey. The stage sticks while the track scrolls behind it.
+   ========================================================================== */
+
+.journey {
+  position: fixed;
+  inset: 0;
+  overflow: hidden auto;
+  overscroll-behavior-y: none;
+  outline: none;
+  scrollbar-width: none;
+  background: var(--color-void);
+}
+.journey::-webkit-scrollbar {
+  display: none;
+}
+.journey__stage {
+  position: sticky;
+  top: 0;
+  height: 100%;
+  overflow: hidden;
+  isolation: isolate;
+}
+
+/* ---------- Bedroom ---------- */
+
+/* No z-index of its own: the room's layers (backdrop, canvas, notes, panels)
+   sit directly on the stage, so the mascot's layer can be above the 3D room
+   and below everything written. */
+.room {
+  position: absolute;
+  inset: 0;
+  overflow: hidden;
+  user-select: none;
+}
+/* One finger up or down scrolls the page; sideways turns the room; two
+   fingers zoom and turn it (OrbitControls sets "none" inline, hence the
+   override). */
+.room,
+.room__canvas,
+.room__canvas * {
+  touch-action: pan-y !important;
+}
+
+/* ---------- Mascot: one layer over the whole stage, never in the way ---------- */
+
+.mascot-layer {
+  position: absolute;
+  inset: 0;
+  z-index: 16;
+  overflow: hidden;
+  pointer-events: none;
+}
+.mascot-layer[data-front="true"] {
+  z-index: 45; /* on the landing page */
+}
+.mascot-layer * {
+  pointer-events: none !important;
+}
+
+/* A hidden section costs nothing and cannot be reached. */
+.journey__stage > [data-hidden="true"],
+.journey__stage > [data-hidden="true"] * {
+  visibility: hidden !important;
+  pointer-events: none !important;
+  animation-play-state: paused !important;
+}

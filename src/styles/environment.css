@@ -1,0 +1,547 @@
+/* ==========================================================================
+   Bedroom environment: colour fields, heading and notepad.
+   (The smoky introduction box lives in bedroom-entrance.css.)
+   Layers: backdrop z0 -> 3D canvas z10 -> overlay z20 -> info panel z30.
+   Everything here moves with transforms/opacity only.
+   ========================================================================== */
+
+@font-face {
+  font-family: "Fraunces Env";
+  src: url("../fonts/Fraunces-Full.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: normal;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Fraunces Env";
+  src: url("../fonts/Fraunces-Italic.woff2") format("woff2-variations");
+  font-weight: 100 900;
+  font-style: italic;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Mono Env";
+  src: url("../fonts/DMMono-400.woff2") format("woff2");
+  font-weight: 400;
+  font-display: swap;
+}
+@font-face {
+  font-family: "DM Mono Env";
+  src: url("../fonts/DMMono-500.woff2") format("woff2");
+  font-weight: 500;
+  font-display: swap;
+}
+@font-face {
+  font-family: "Caveat Env";
+  src: url("../fonts/Caveat-Variable.woff2") format("woff2-variations");
+  font-weight: 400 700;
+  font-display: swap;
+}
+
+.env-root {
+  display: contents; /* hosts variables only; creates no box or stacking context */
+
+  --env-cream: #f3e9d2;
+  --env-paper: #fbf4e2;
+  --env-red: #e5332a;
+  --env-red-deep: #b8231c;
+  --env-yellow: #ffc533;
+  --env-lime: #a8d93a;
+  --env-green: #2e9a57;
+  --env-ink: #17130f;
+
+  --font-poster: "Fraunces Env", ui-serif, Georgia, serif;
+  --font-mono: "DM Mono Env", ui-monospace, "SFMono-Regular", Menlo, monospace;
+  --font-hand: "Caveat Env", "Segoe Script", "Bradley Hand", cursive;
+
+  --env-pad: clamp(0.7rem, 1.6vw, 2.2rem);
+  --env-fs: clamp(0.7rem, 0.3rem + 0.62vw, 0.98rem);
+  --env-w: clamp(10rem, 15vw, 19rem); /* width of the screen and the notepad */
+  --mx: 0;
+  --my: 0;
+}
+
+/* ---------- Backdrop ---------- */
+
+.env-backdrop {
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  overflow: hidden;
+  isolation: isolate;
+  pointer-events: none;
+  background: var(--env-cream);
+  opacity: 0;
+  transition: opacity 1.4s ease-out;
+}
+.env-root[data-ready="true"] .env-backdrop {
+  opacity: 1;
+}
+
+.env-layer {
+  position: absolute;
+  inset: 0;
+  transform: translate3d(
+    calc(var(--mx) * var(--depth, 0) * -26px),
+    calc(var(--my) * var(--depth, 0) * -18px),
+    0
+  );
+}
+
+.env-shape {
+  position: absolute;
+  left: var(--x);
+  top: var(--y);
+  width: var(--s);
+  height: var(--s);
+  margin: calc(var(--s) / -2) 0 0 calc(var(--s) / -2);
+  border-radius: 50%;
+}
+.env-shape--red-deep { --s: 88vmin; --x: 51.4%; --y: 55.6%; background: var(--env-red-deep); }
+.env-shape--red      { --s: 88vmin; --x: 50%;   --y: 53%;   background: var(--env-red); }
+.env-shape--halo     { --s: 102vmin; --x: 50%;  --y: 53%;   border: 0.25vmin solid rgb(23 19 15 / 0.4); }
+.env-shape--yellow   { --s: 66vmin; --x: 1%;    --y: 40%;   background: var(--env-yellow); }
+.env-shape--lime     { --s: 62vmin; --x: 99%;   --y: 68%;   background: var(--env-lime); }
+.env-shape--green    { --s: 28vmin; --x: 21%;   --y: 93%;   background: var(--env-green); }
+
+.env-arcs svg {
+  position: absolute;
+  width: 40vmin;
+  height: 40vmin;
+}
+.env-arcs--tr svg { top: 0; right: 0; transform-origin: top right; }
+.env-arcs--bl svg { bottom: 0; left: 0; transform-origin: bottom left; }
+
+.env-dots {
+  position: absolute;
+  left: 58%;
+  top: 3.5%;
+  width: 9.5rem;
+  height: 4.6rem;
+  background-image: radial-gradient(var(--env-ink) 1.5px, transparent 1.8px);
+  background-size: 15px 15px;
+  opacity: 0.55;
+}
+.env-bit { position: absolute; display: block; }
+.env-bit--cross    { left: 45%; top: 4%;    width: 1.7rem; height: 1.7rem; }
+.env-bit--squiggle { left: 7%;  top: 90%;   width: 7.5rem; height: 1.6rem; }
+.env-bit--ink-dot  { right: 24%; top: 12%;  width: 1.1rem; height: 1.1rem; border-radius: 50%; background: var(--env-ink); }
+.env-bit--yellow-dot { left: 30%; top: 92%; width: 1.5rem; height: 1.5rem; border-radius: 50%; background: var(--env-yellow); box-shadow: 0.25rem 0.25rem 0 var(--env-ink); }
+.env-bit--star     { right: 5%; top: 40%;   width: 2.6rem; height: 2.6rem; }
+
+.env-grain {
+  position: absolute;
+  inset: 0;
+  opacity: 0.4;
+  mix-blend-mode: soft-light;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='200' height='200'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.9' numOctaves='2' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 200px 200px;
+}
+
+/* Slow drifting: transform only, very long and gentle. */
+@keyframes drift-a { to { transform: translate3d(1.4vmin, -1.8vmin, 0) rotate(2.5deg); } }
+@keyframes drift-b { to { transform: translate3d(-1.6vmin, 1.2vmin, 0) rotate(-2deg); } }
+@keyframes drift-c { to { transform: translate3d(1vmin, 1.6vmin, 0) rotate(1.5deg); } }
+@keyframes spin-slow { to { transform: rotate(360deg); } }
+.drift-a { animation: drift-a 26s ease-in-out infinite alternate; }
+.drift-b { animation: drift-b 32s ease-in-out infinite alternate; }
+.drift-c { animation: drift-c 38s ease-in-out infinite alternate; }
+.spin-slow { animation: spin-slow 70s linear infinite; }
+
+/* ---------- Overlay ---------- */
+
+.env-overlay {
+  position: absolute;
+  inset: 0;
+  z-index: 20;
+  overflow: hidden;
+  pointer-events: none;
+  user-select: none;
+  color: var(--env-ink);
+}
+
+/* The overlay steps aside while an object is open. */
+.env-heading,
+.env-notepad {
+  transition:
+    opacity 0.5s ease,
+    translate 0.7s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.env-root[data-dim="true"] .env-heading { opacity: 0; translate: -2.5rem 0; }
+.env-root[data-dim="true"] .env-notepad { opacity: 0; translate: 2.5rem 0; }
+
+/* Entrances: hidden until ready, then a short "from" animation. */
+.env-in,
+.env-line,
+.env-notepad__enter {
+  opacity: 0;
+}
+.env-root[data-text="true"] .env-in {
+  opacity: 1;
+  animation: env-in 0.9s var(--d, 0s) cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+.env-root[data-text="true"] .env-in--rise {
+  animation-name: env-rise;
+}
+.env-root[data-text="true"] .env-line {
+  opacity: 1;
+  animation: env-line 0.7s calc(1.35s + var(--l, 0) * 0.2s) ease-out backwards;
+}
+/* The notepad waits for the room's arrival to settle, just after the intro box. */
+.env-root[data-intro="true"] .env-notepad__enter {
+  opacity: 1;
+  animation: env-notepad-in 1.3s 0.5s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+}
+@keyframes env-in { from { opacity: 0; transform: translateY(0.6rem); } }
+@keyframes env-rise { from { opacity: 0; transform: translateY(0.5em) rotate(5deg); } }
+@keyframes env-line { from { opacity: 0; transform: translateY(5px); } }
+@keyframes env-notepad-in { from { opacity: 0; transform: translate3d(1.5rem, -2.2rem, 0) rotate(5deg); } }
+
+/* ---------- Heading ---------- */
+
+.env-heading {
+  position: absolute;
+  left: var(--env-pad);
+  top: clamp(0.9rem, 3.5vh, 2.4rem);
+  z-index: 2;
+}
+.env-heading__h1 {
+  display: flex;
+  align-items: flex-end;
+  gap: 0.14em;
+  margin: 0;
+  font-family: var(--font-poster);
+  font-weight: 900;
+  font-size: clamp(2.4rem, min(6.6vw, 11.5vh), 7.6rem);
+  line-height: 0.8;
+  letter-spacing: -0.035em;
+  font-variation-settings: "opsz" 144, "SOFT" 100, "WONK" 1;
+}
+.env-heading__lead {
+  align-self: flex-start;
+  display: inline-block;
+  margin-bottom: 0.2em;
+  padding: 0.2em 0.48em 0.24em;
+  border-radius: 999px;
+  background: var(--env-red);
+  color: var(--env-cream);
+  font-size: 0.34em;
+  font-style: italic;
+  font-weight: 800;
+  letter-spacing: 0;
+  line-height: 1;
+  transform: rotate(-9deg);
+  box-shadow: 0.14em 0.14em 0 var(--env-ink);
+}
+.env-heading__word { display: inline-flex; }
+.env-heading__letter {
+  display: inline-block;
+  text-shadow: 0.045em 0.045em 0 var(--env-yellow);
+}
+.env-heading__letter--o {
+  color: var(--env-red);
+  text-shadow: 0.045em 0.045em 0 var(--env-ink);
+}
+.env-heading__sub {
+  display: flex;
+  align-items: center;
+  gap: 0.7em;
+  width: max-content;
+  max-width: 100%;
+  margin: 1.05em 0 0 0.15em;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: clamp(0.56rem, 0.42rem + 0.34vw, 0.78rem);
+  letter-spacing: 0.2em;
+  line-height: 1.5;
+}
+.env-heading__sub::before {
+  content: "";
+  flex: none;
+  width: 0.7em;
+  height: 0.7em;
+  background: var(--env-red);
+  transform: rotate(45deg);
+}
+
+/* The introduction box (which replaced the floating screen) is in bedroom-entrance.css. */
+
+/* ---------- Floating notepad ---------- */
+
+.env-notepad {
+  position: absolute;
+  right: var(--env-pad);
+  top: 18%;
+  width: var(--env-w);
+  font-size: var(--env-fs);
+  --tx: 0;
+  --ty: 0;
+  --lift: 0;
+}
+.env-notepad__float {
+  position: relative;
+  perspective: 1300px;
+  perspective-origin: 5% 50%;
+  animation: env-float-b 9s ease-in-out infinite alternate;
+}
+@keyframes env-float-b {
+  from { transform: translate3d(0, 0.5em, 0) rotate(0.4deg); }
+  to   { transform: translate3d(0, -0.7em, 0) rotate(-0.5deg); }
+}
+.env-notepad__body {
+  position: relative;
+  transform-style: preserve-3d;
+  transform: rotateY(calc(-10deg + var(--ty) * 1deg)) rotateX(calc(3deg + var(--tx) * 1deg))
+    rotateZ(calc(2.6deg + var(--ty) * 0.15deg)) translateZ(calc(var(--lift) * 22px));
+}
+.env-notepad__under {
+  position: absolute;
+  inset: 0;
+  border-radius: 3px;
+  background: #efe3c4;
+  box-shadow: 0 2px 4px rgb(23 19 15 / 0.18);
+}
+.env-notepad__under--a { transform: translateZ(-4px) translate(-0.3em, 0.4em) rotate(-2.4deg); }
+.env-notepad__under--b { transform: translateZ(-8px) translate(0.4em, 0.7em) rotate(1.8deg); background: #e6d7b3; }
+
+.env-notepad__page {
+  position: relative;
+  padding: 2.1em 1.05em 1.5em 2.3em;
+  border-radius: 3px 3px 8px 3px;
+  background: var(--env-paper);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.7),
+    0 1px 2px rgb(23 19 15 / 0.2),
+    0 0.9em 1.2em -0.5em rgb(23 19 15 / 0.28),
+    0 2.4em 2.8em -1.2em rgb(23 19 15 / 0.34);
+}
+.env-notepad__page > * { position: relative; z-index: 1; }
+.env-notepad__page::before { /* ruled lines + margin line */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  border-radius: inherit;
+  background:
+    linear-gradient(to right, transparent 1.9em, rgb(229 51 42 / 0.4) 1.9em calc(1.9em + 1px), transparent calc(1.9em + 1px)),
+    repeating-linear-gradient(to bottom, transparent 0 1.75em, rgb(60 100 170 / 0.15) 1.75em calc(1.75em + 1px));
+}
+.env-notepad__page::after { /* paper grain */
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: inherit;
+  opacity: 0.16;
+  pointer-events: none;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='180' height='180'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='0.75' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  background-size: 180px 180px;
+}
+.env-notepad__tape {
+  position: absolute;
+  top: -0.9em;
+  left: 50%;
+  z-index: 3 !important;
+  width: 5.6em;
+  height: 1.8em;
+  background: rgb(255 197 51 / 0.88);
+  transform: translateX(-50%) rotate(-3.5deg);
+  clip-path: polygon(0 0, 100% 0, 98% 12%, 100% 25%, 98% 38%, 100% 50%, 98% 62%, 100% 75%, 98% 88%, 100% 100%, 0 100%, 2% 88%, 0 75%, 2% 62%, 0 50%, 2% 38%, 0 25%, 2% 12%);
+}
+.env-notepad__clip {
+  position: absolute;
+  top: -1.2em;
+  right: 1.2em;
+  z-index: 3 !important;
+  width: 1.4em;
+  height: 3.4em;
+  transform: rotate(8deg);
+}
+.env-notepad__heading {
+  margin: 0;
+  font-family: var(--font-poster);
+  font-weight: 900;
+  font-size: 1.5em;
+  line-height: 1.06;
+  letter-spacing: -0.015em;
+  font-variation-settings: "opsz" 60, "SOFT" 100, "WONK" 1;
+}
+.env-notepad__mark {
+  padding: 0 0.1em;
+  color: inherit;
+  background: linear-gradient(transparent 52%, var(--env-yellow) 52% 94%, transparent 94%);
+}
+.env-notepad__sub {
+  margin: 0.7em 0 0;
+  color: var(--env-red-deep);
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.32em;
+  line-height: 1.12;
+  text-decoration: underline wavy rgb(229 51 42 / 0.45) 1px;
+  text-underline-offset: 0.28em;
+}
+.env-notepad__list {
+  margin: 1.1em 0 0;
+  padding: 0;
+  list-style: none;
+  display: grid;
+  gap: 0.5em;
+}
+.env-notepad__item {
+  display: flex;
+  align-items: center;
+  gap: 0.6em;
+  font-family: var(--font-mono);
+  font-weight: 500;
+  font-size: 0.84em;
+  letter-spacing: 0.06em;
+}
+.env-notepad__num {
+  position: relative;
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 2.3em;
+  height: 2.3em;
+  color: var(--env-red);
+  font-family: var(--font-poster);
+  font-weight: 900;
+  font-size: 1em;
+  letter-spacing: 0;
+}
+.env-notepad__num svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--env-red);
+  stroke-width: 1.6;
+  stroke-linecap: round;
+}
+.env-notepad__dash { opacity: 0.5; }
+.env-notepad__label {
+  position: relative;
+  z-index: 0;
+}
+.env-notepad__label::before { /* highlighter stroke when the matching object is hovered/open */
+  content: "";
+  position: absolute;
+  z-index: -1;
+  left: -0.4em;
+  right: -0.4em;
+  top: 0.1em;
+  bottom: 0;
+  background: var(--env-yellow);
+  transform: scaleX(0) rotate(-1.5deg);
+  transform-origin: left;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.env-notepad__item[data-on="true"] .env-notepad__label::before { transform: scaleX(1) rotate(-1.5deg); }
+.env-notepad__footer {
+  display: flex;
+  align-items: center;
+  gap: 0.5em;
+  margin: 1.2em 0 0;
+  color: var(--env-red);
+  font-family: var(--font-hand);
+  font-weight: 700;
+  font-size: 1.55em;
+  line-height: 1;
+}
+.env-notepad__footer svg {
+  flex: none;
+  width: 2.6em;
+  height: 1em;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 2.2;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transform: scaleX(-1);
+}
+.env-notepad__shadow {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  bottom: -2.6em;
+  height: 1.4em;
+  border-radius: 50%;
+  background: radial-gradient(closest-side, rgb(23 19 15 / 0.3), transparent);
+  animation: env-shadow-b 9s ease-in-out infinite alternate;
+}
+@keyframes env-shadow-b {
+  from { transform: scale(1.04); opacity: 1; }
+  to   { transform: scale(0.9); opacity: 0.75; }
+}
+
+/* The cursor adapts to this light background in src/styles/cursor.css (html.env-light). */
+
+/* ---------- Responsive ---------- */
+
+/* Portrait screens: the room is wide, with free bands above and below it.
+   Heading + intro box use the top band, the notepad the bottom band. */
+@media (max-aspect-ratio: 4/5) {
+  .env-root {
+    --env-fs: clamp(0.64rem, 0.46rem + 0.52vw, 0.9rem);
+  }
+  .env-heading { top: 2%; }
+  .env-heading__h1 { font-size: clamp(2.2rem, 10.5vw, 5.4rem); }
+  .env-notepad {
+    top: auto;
+    bottom: 2.4%;
+    right: auto;
+    left: calc(var(--env-pad) + 1rem);
+    width: min(25em, 80vw);
+  }
+  .env-notepad__page { padding: 1.7em 1.2em 1.2em 2.4em; }
+  .env-notepad__heading { font-size: 1.3em; }
+  .env-notepad__sub { margin-top: 0.45em; font-size: 1.2em; }
+  .env-notepad__list { grid-template-columns: 1fr 1fr; gap: 0.35em 0.6em; margin-top: 0.8em; }
+  .env-notepad__item { font-size: 0.78em; letter-spacing: 0.06em; }
+  .env-notepad__num { width: 2em; height: 2em; font-size: 0.9em; }
+  .env-notepad__footer { margin-top: 0.8em; font-size: 1.4em; }
+}
+@media (max-aspect-ratio: 4/5) {
+  .env-bit--cross { left: auto; right: 16%; top: 1.6%; }
+}
+/* Short portrait phones: tighter heading (intro box: bedroom-entrance.css). */
+@media (max-aspect-ratio: 4/5) and (max-height: 720px) {
+  .env-heading__h1 { font-size: clamp(2rem, 9vw, 3.2rem); }
+  .env-heading__sub { margin-top: 0.7em; }
+  .env-notepad { width: min(22em, 84vw); }
+  .env-notepad__page { padding: 1.4em 1em 1em 2.2em; }
+  .env-notepad__heading { font-size: 1.12em; }
+  .env-notepad__sub { font-size: 1.05em; }
+  .env-notepad__list { margin-top: 0.5em; gap: 0.2em 0.5em; }
+  .env-notepad__footer { margin-top: 0.5em; font-size: 1.2em; }
+}
+/* Wider portrait (tablets): heading and intro box share the top band. */
+@media (max-aspect-ratio: 4/5) and (min-width: 600px) {
+  .env-notepad { width: min(24em, 56vw); }
+}
+/* Landscape phones are too short for the side elements. */
+@media (min-aspect-ratio: 4/5) and (max-height: 520px) {
+  .env-notepad { display: none; }
+  .env-heading__sub { max-width: 17em; }
+}
+
+/* Reduced motion: everything is simply there, and nothing moves. */
+@media (prefers-reduced-motion: reduce) {
+  .env-backdrop,
+  .env-heading,
+  .env-notepad,
+  .env-notepad__label::before { transition: none; }
+  .env-root * { animation: none !important; }
+  .env-layer { transform: none; }
+}
+
+/* ---------- Leaving the room (Stage 5) ---------- */
+
+/* While the camera pulls away, the colour fields dissolve to show the sky
+   that is waiting behind the room. */
+.env-root[data-departing="true"] .env-backdrop {
+  opacity: var(--backdrop, 1); /* written from the scroll, see BedroomScene */
+  transition: none;
+}
