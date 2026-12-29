@@ -94,3 +94,7 @@ One mascot on one transparent layer (`src/components/mascot/MascotLayer.tsx`) tr
 - Furniture hides him correctly through an invisible depth copy (`occluder.ts`).
 - The PC close-up is seen from his side so the book and screenplay show. To go back to the old angle, set `azimuth` to `-68` under `pc` in `src/config/bedroomObjects.ts`.
 - "Contact me" is `CONTACT_COPY.heading` in `src/config/contact.ts`.
+
+### Scroll settling
+
+Stop scrolling once a move is well under way (50 to 75%, depending on the section) and the page glides on to the next section by itself, in both directions. Settings: `settle` in `src/config/journey.ts` (`onwards` and `backwards` are the points where it takes over; higher `onwards` = later).

@@ -62,9 +62,71 @@ export function createJourney() {
     gsap.ticker.add(tick);
   };
 
+  // ---------- Finishing a transition that was left almost done ----------
+  const S = J.settle;
+  let direction = 0;
+  let touching = false;
+  let still = 0;
+  let glide: gsap.core.Tween | null = null;
+
+  const stopGlide = () => {
+    glide?.kill();
+    glide = null;
+  };
+  /** The place to glide on to from here, or null to stay. */
+  const destination = () => {
+    for (const part of ["exit", "depart", "contact"] as const) {
+      const [from, to] = J[part];
+      if (raw <= from || raw >= to) continue;
+      const done = share(raw, J[part]);
+      if (direction > 0 && done >= S.onwards[part]) return S.ends[part][1];
+      if (direction < 0 && done <= S.backwards[part]) return S.ends[part][0];
+    }
+    return null;
+  };
+  const settle = () => {
+    const el = scroller;
+    const to = destination();
+    if (!el || to === null || touching || glide) return;
+    if (prefersReducedMotion()) {
+      el.scrollTop = to * el.clientHeight;
+      return;
+    }
+    const at = { page: raw };
+    glide = gsap.to(at, {
+      page: to,
+      duration: Math.min(S.seconds[1], Math.max(S.seconds[0], Math.abs(to - raw) * S.pace)),
+      ease: "sine.inOut",
+      onUpdate: () => {
+        el.scrollTop = at.page * el.clientHeight;
+      },
+      onComplete: () => {
+        glide = null;
+      },
+    });
+  };
+  const settleSoon = () => {
+    window.clearTimeout(still);
+    still = window.setTimeout(settle, S.wait);
+  };
+  /** The visitor always wins: any new input takes over from a glide. */
+  const onInput = (e: Event) => {
+    if (e.type === "wheel" && (e as WheelEvent).ctrlKey) return; // zooming the room
+    if (e.type === "touchstart") touching = true;
+    if (e.type === "touchend" || e.type === "touchcancel") touching = (e as TouchEvent).touches.length > 0;
+    stopGlide();
+    settleSoon();
+  };
+  const INPUTS = ["wheel", "touchstart", "touchend", "touchcancel", "keydown"] as const;
+
   const read = () => {
     if (!scroller) return;
+    const before = raw;
     raw = scroller.scrollTop / Math.max(scroller.clientHeight, 1);
+    if (!glide) {
+      if (raw !== before) direction = Math.sign(raw - before);
+      settleSoon();
+    }
     if (watch && Math.abs(raw - watch.from) > J.closePanelAfter) {
       const { run } = watch;
       watch = null;
@@ -88,13 +150,20 @@ export function createJourney() {
       const observer = new ResizeObserver(() => {
         if (el.clientHeight === height) return;
         height = el.clientHeight;
+        stopGlide();
         el.scrollTop = raw * height;
       });
       observer.observe(el);
+      // Capture: the 3D room keeps some of these from travelling further.
+      INPUTS.forEach((type) => window.addEventListener(type, onInput, { passive: true, capture: true }));
       read();
       return () => {
         el.removeEventListener("scroll", read);
         observer.disconnect();
+        INPUTS.forEach((type) => window.removeEventListener(type, onInput, { capture: true }));
+        window.clearTimeout(still);
+        stopGlide();
+        touching = false;
         gsap.ticker.remove(tick);
         ticking = false;
         scroller = null;
@@ -107,6 +176,7 @@ export function createJourney() {
     },
     /** Puts the page somewhere without a visible jump (the picture eases there). */
     moveTo(page: number) {
+      stopGlide();
       if (scroller) scroller.scrollTop = page * scroller.clientHeight;
     },
     /** Runs once when the visitor scrolls on from here. Returns a cancel. */

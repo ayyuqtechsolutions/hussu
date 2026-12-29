@@ -14,8 +14,8 @@ export const MASCOT = {
 
   /** When the scroll sends him on (see JourneyState for the units). */
   leaves: {
-    /** Landing exit progress at which he jumps into the room. */
-    landing: 0.34,
+    /** Landing exit progress at which he jumps into the room (from here the page finishes the move itself). */
+    landing: 0.6,
     /** Seconds into the pull-away at which he leaps out into space. */
     room: 1.1,
     /** Contact progress at which he jumps to the book. */

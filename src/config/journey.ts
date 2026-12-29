@@ -25,6 +25,27 @@ export const JOURNEY = {
   bedroomBeginsAt: 0.92,
   /** Scrolling this far (screens) while a panel is open closes it and moves on. */
   closePanelAfter: 0.18,
+  /**
+   * Stopping most of the way through a transition finishes it: the page glides
+   * on to the next section by itself, so nobody is left looking at a section
+   * that is not usable yet. Works in both directions, never against the visitor.
+   */
+  settle: {
+    /**
+     * Going on: past this share (0..1) of a transition it finishes by itself.
+     * Set just before the next section starts to show. Lower = glides sooner.
+     */
+    onwards: { exit: 0.6, depart: 0.5, contact: 0.75 },
+    /** Going back: below this share it returns to the previous section. */
+    backwards: { exit: 0.6, depart: 0.3, contact: 0.3 },
+    /** How long the scroll must be still first (ms). */
+    wait: 180,
+    /** Seconds per screen of distance, and the shortest and longest glide. */
+    pace: 1.1,
+    seconds: [0.6, 1.3],
+    /** Where each transition ends: going back, going on (screens). */
+    ends: { exit: [0, 1.25], depart: [1.95, 4.55], contact: [4.75, 9] },
+  },
   /** Idle time on the landing page before the bedroom is prepared behind it (ms). */
   prepareRoomAfter: 4500,
 } as const;
