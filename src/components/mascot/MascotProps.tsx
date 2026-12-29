@@ -3,7 +3,7 @@
 import { useEffect, useMemo } from "react";
 import { useThree } from "@react-three/fiber";
 import gsap from "gsap";
-import { Group, Mesh } from "three";
+import { Box3, Group, Mesh, Vector3, type Object3D } from "three";
 import { MASCOT as M } from "@/config/mascot";
 import { WARDROBE_DOORS } from "@/config/bedroomObjects";
 import { useInteraction } from "@/hooks/useInteraction";
@@ -12,6 +12,16 @@ import { createOutfits, createPen, createScreenplay, createTextbook, disposeTree
 import { mascotWorld } from "@/lib/mascot/world";
 import { prefersReducedMotion } from "@/lib/motion";
 import type { BedroomObjectRegistry } from "@/types/bedroom";
+
+/** The parts of a notebook that are its pen: everything small lying on it. */
+function findPen(notebook: Object3D | undefined): Object3D[] {
+  const pen: Object3D[] = [];
+  const box = new Box3();
+  notebook?.traverse((o) => {
+    if ((o as Mesh).isMesh && box.setFromObject(o).getSize(new Vector3()).length() < 0.16) pen.push(o);
+  });
+  return pen;
+}
 
 /**
  * The things added to the room for the mascot. On the free front edge of the
@@ -60,6 +70,12 @@ export function MascotProps({ registry, store }: { registry: BedroomObjectRegist
     return { root, pen, book: book.root, own: [script, pen, book.root] };
   }, [registry]);
 
+  // The pens that already lie on the study notebook and the creative desk's notebook.
+  const pens = useMemo(
+    () => ({ study: findPen(registry.get("STUDY_NOTEBOOK_OPEN")), script: findPen(registry.get("SCRIPT_NOTEBOOK")) }),
+    [registry],
+  );
+
   const outfits = useMemo(() => {
     const o = createOutfits();
     o.root.position.set(-2.04, 1.875, -1.815);
@@ -69,7 +85,10 @@ export function MascotProps({ registry, store }: { registry: BedroomObjectRegist
 
   useEffect(() => {
     const redraw = () => {
-      desk.pen.visible = !mascotWorld.holding.pen;
+      const { pen } = mascotWorld.holding;
+      desk.pen.visible = pen !== "desk";
+      pens.study.forEach((o) => (o.visible = pen !== "study"));
+      pens.script.forEach((o) => (o.visible = pen !== "script"));
       desk.book.visible = !mascotWorld.holding.textbook;
       gl.shadowMap.needsUpdate = true;
       invalidate();
@@ -79,7 +98,7 @@ export function MascotProps({ registry, store }: { registry: BedroomObjectRegist
     return () => {
       mascotWorld.redrawRoom = () => {};
     };
-  }, [desk, gl, invalidate]);
+  }, [desk, pens, gl, invalidate]);
   useEffect(() => () => desk.own.forEach(disposeTree), [desk]);
   useEffect(() => () => disposeTree(outfits.root), [outfits]);
 

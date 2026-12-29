@@ -18,8 +18,9 @@ export interface FocusSubject {
 }
 
 /** Measures an object in the room's closed, resting state. */
-export function measureSubject(root: Object3D): FocusSubject {
-  const box = new Box3().setFromObject(root);
+export function measureSubject(...parts: Object3D[]): FocusSubject {
+  const box = new Box3();
+  parts.forEach((part) => box.expandByObject(part));
   const size = box.getSize(new Vector3());
   return { center: box.getCenter(new Vector3()), radius: size.length() / 2 };
 }

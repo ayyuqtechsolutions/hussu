@@ -11,6 +11,7 @@ import { BedroomLighting } from "@/components/bedroom/BedroomLighting";
 import { BedroomCameraRig } from "@/components/bedroom/BedroomCameraRig";
 import { BedroomInteractionEffects } from "@/components/bedroom/BedroomInteractionEffects";
 import { BedroomInteractionProvider } from "@/components/bedroom/BedroomInteractionContext";
+import { RoomClock } from "@/components/bedroom/RoomClock";
 import { useRoomPointer } from "@/components/bedroom/useRoomPointer";
 import type { InteractionStore } from "@/lib/bedroom/interactionStore";
 import { BedroomDeparture } from "@/components/bedroom/BedroomDeparture";
@@ -123,6 +124,7 @@ export function BedroomRoom({
           entranceDone={entranceDone}
         />
         <BedroomDeparture journey={journey} pose={pose} />
+        <RoomClock registry={registry} />
         <BedroomInteractionEffects registry={registry} store={store} />
       </BedroomInteractionProvider>
     </BedroomObjectsProvider>

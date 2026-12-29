@@ -8,7 +8,9 @@ import type { InteractionStore } from "@/lib/bedroom/interactionStore";
 import type { BedroomObjectId } from "@/types/interaction";
 
 const ID_BY_ROOT = new Map<string, BedroomObjectId>(
-  Object.values(BEDROOM_OBJECTS).map((o) => [o.rootName, o.id]),
+  Object.values(BEDROOM_OBJECTS).flatMap((o) =>
+    [o.rootName, ...(o.parts ?? [])].map((name): [string, BedroomObjectId] => [name, o.id]),
+  ),
 );
 
 /** Walks up from a hit mesh to the interactive group it belongs to, if any. */

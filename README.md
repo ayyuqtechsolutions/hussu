@@ -98,3 +98,7 @@ One mascot on one transparent layer (`src/components/mascot/MascotLayer.tsx`) tr
 ### Scroll settling
 
 Stop scrolling once a move is well under way (50 to 75%, depending on the section) and the page glides on to the next section by itself, in both directions. Settings: `settle` in `src/config/journey.ts` (`onwards` and `backwards` are the points where it takes over; higher `onwards` = later).
+
+### Room activities
+
+Six objects can be clicked: PC desk, study table, creative desk, wardrobe, wall clock and bed (`src/config/bedroomObjects.ts`: texts and camera angles). Where the mascot sits, lies and writes is under `room`, `seats` and `pages` in `src/config/mascot.ts`. The wall clock (`src/components/bedroom/RoomClock.tsx`) and its panel (`LiveTime.tsx`) show the visitor's own device time.

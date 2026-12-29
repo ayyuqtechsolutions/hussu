@@ -17,8 +17,8 @@ export const mascotWorld = {
   projectOpen: false,
   /** He is on the page (so the wardrobe waits for him to open it). */
   present: false,
-  /** What he has picked up from the PC desk; the copy lying there is hidden meanwhile. */
-  holding: { textbook: false, pen: false },
+  /** What he has picked up; the one lying on that table is hidden meanwhile. */
+  holding: { textbook: false, pen: null as null | "desk" | "study" | "script" },
   /** Redraws the bedroom after `holding` changes. */
   redrawRoom: () => {},
 };

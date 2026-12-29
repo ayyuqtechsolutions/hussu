@@ -6,6 +6,7 @@ import {
   MathUtils,
   Matrix4,
   Quaternion,
+  Vector2,
   Vector3,
   type Material,
   type Mesh,
@@ -19,12 +20,13 @@ import { MASCOT as M } from "@/config/mascot";
 import type { Journey } from "@/lib/journey/journey";
 import type { GazePointer } from "@/lib/mascot/gazePointer";
 import { createOccluder, type Occluder } from "@/lib/mascot/occluder";
-import { FLOAT, STAND, SIT, flight, jumpPose, lerpPose, readPose, wardrobePose, writePose, type Pose } from "@/lib/mascot/pose";
-import { createBlobShadow, createPen, createTextbook, disposeTree } from "@/lib/mascot/props";
+import { FLOAT, LIE, STAND, SIT, flight, jumpPose, lerpPose, readPose, showClockPose, wardrobePose, writePose, type Pose, type Rest } from "@/lib/mascot/pose";
+import { createBlobShadow, createEyelid, createPen, createTextbook, disposeTree } from "@/lib/mascot/props";
 import { MascotRig } from "@/lib/mascot/rig";
 import { contactSpot, landingSpot, placeOnScreen, universeSpot, type Spot } from "@/lib/mascot/stations";
 import { mascotWorld as world } from "@/lib/mascot/world";
 import { prefersReducedMotion } from "@/lib/motion";
+import type { BedroomObjectId } from "@/types/interaction";
 
 /*
  * THE MASCOT'S BEHAVIOUR.
@@ -33,7 +35,8 @@ import { prefersReducedMotion } from "@/lib/motion";
  * book; anything between two whole numbers is a jump in progress. The scroll
  * only decides which place he belongs to; he travels there at his own pace,
  * and turns round in the air if the visitor changes direction. In the bedroom
- * a second, equal mechanism takes him to the desk or the wardrobe and back.
+ * a second, equal mechanism takes him to whatever is open (a chair, the bed,
+ * the wardrobe, the clock) and back.
  *
  * Who decides what he does, most important first: an activity in the bedroom,
  * a jump, the contact book, the visitor's cursor, idling.
@@ -42,7 +45,18 @@ import { prefersReducedMotion } from "@/lib/motion";
  * sections are right now. He is never scaled: distance alone sets his size.
  */
 
-type Place = "stand" | "desk" | "wardrobe";
+type Seat = "desk" | "study" | "script";
+type Place = Seat | "stand" | "wardrobe" | "clock" | "bed";
+const PLACE_OF: Record<BedroomObjectId, Place> = {
+  pc: "desk",
+  study: "study",
+  script: "script",
+  wardrobe: "wardrobe",
+  clock: "clock",
+  bed: "bed",
+};
+const isSeat = (p: Place): p is Seat => p === "desk" || p === "study" || p === "script";
+const restAt = (p: Place): Rest => (isSeat(p) ? "seat" : p === "bed" ? "lie" : undefined);
 /** A hop that can be reversed: `t` runs 0..1 from one place to the other. */
 interface Hop {
   from: Place;
@@ -80,7 +94,10 @@ export function createMascot(source: Object3D) {
   // His eyeballs are painted only where they show at rest; the rest is skin
   // colour. As an eye turns, its white has to continue behind the iris. At
   // rest `uTurn` is 0 and the eyes are exactly as they were made.
+  // Asleep, `uShut` closes them: the lid is painted down over the eyeball.
   const uTurn = { value: 0 };
+  const uShut = { value: 0 };
+  const uEye = { value: new Vector2(0, 1) }; // middle and half height of the eyeballs in the file's own units
   let eyes: Material | null = null;
   model.traverse((o) => {
     const mesh = o as Mesh;
@@ -89,16 +106,26 @@ export function createMascot(source: Object3D) {
     if (!mesh.geometry.attributes._iris) return;
     const eye = (mesh.material = (mesh.material as Material).clone());
     eyes = eye;
+    mesh.geometry.computeBoundingBox();
+    const bounds = mesh.geometry.boundingBox;
+    if (bounds) uEye.value.set((bounds.max.y + bounds.min.y) / 2, (bounds.max.y - bounds.min.y) / 2);
     eye.onBeforeCompile = (s) => {
       s.uniforms.uTurn = uTurn;
+      s.uniforms.uShut = uShut;
+      s.uniforms.uEye = uEye;
       s.vertexShader = s.vertexShader
-        .replace("#include <common>", "#include <common>\nattribute float _iris;\nvarying float vIris;")
-        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvIris = _iris;");
+        .replace("#include <common>", "#include <common>\nattribute float _iris;\nvarying float vIris;\nvarying float vEyeY;\nuniform vec2 uEye;")
+        .replace("#include <begin_vertex>", "#include <begin_vertex>\nvIris = _iris;\nvEyeY = (position.y - uEye.x) / uEye.y;");
       s.fragmentShader = s.fragmentShader
-        .replace("#include <common>", "#include <common>\nvarying float vIris;\nuniform float uTurn;")
+        .replace("#include <common>", "#include <common>\n#define LID_SKIN vec3(0.40, 0.19, 0.10)\nvarying float vIris;\nvarying float vEyeY;\nuniform float uTurn;\nuniform float uShut;")
         .replace(
           "#include <map_fragment>",
-          "#include <map_fragment>\ndiffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.70, 0.64), smoothstep(0.17, 0.215, vIris) * uTurn);",
+          `#include <map_fragment>
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.78, 0.70, 0.64), smoothstep(0.17, 0.215, vIris) * uTurn);
+float lid = mix(1.3, -0.42, uShut) - 0.5 * vIris;
+diffuseColor.rgb = mix(diffuseColor.rgb, LID_SKIN, smoothstep(lid - 0.05, lid + 0.05, vEyeY) * step(0.01, uShut));
+diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.035, 0.018, 0.012), (1.0 - smoothstep(0.05, 0.15, abs(vEyeY - lid))) * step(0.01, uShut));
+diffuseColor.rgb = mix(diffuseColor.rgb, LID_SKIN * 0.85, (1.0 - smoothstep(lid - 0.2, lid - 0.1, vEyeY)) * smoothstep(0.7, 1.0, uShut));`,
         );
     };
     eye.needsUpdate = true;
@@ -121,6 +148,15 @@ export function createMascot(source: Object3D) {
   textbook.root.visible = pen.visible = false;
   figure.add(textbook.root, pen);
 
+  // On the head, not on the eyeballs: they stay put when an eye turns.
+  const lids = ([1, -1] as const).map((side) => {
+    const lid = createEyelid(side);
+    lid.position.copy(rig.bones[side > 0 ? "eyeL" : "eyeR"].position);
+    lid.visible = false;
+    rig.bones.head.add(lid);
+    return lid;
+  });
+
   let occluder: Occluder | null = null;
   let occluderFor: object | null = null;
 
@@ -132,8 +168,9 @@ export function createMascot(source: Object3D) {
   const lifts = [0.3, 0.34, 0.26];
   let hop: Hop = { from: "stand", to: "stand", t: 1 };
   let aside = 0; // universe: 0 his usual spot, 1 clear of an open project
-  let deskTime = 0;
-  let wardrobeTime = 0;
+  let deskTime = 0; // seconds at the table he sits at
+  let hereTime = 0; // seconds at the wardrobe, the clock or on the bed
+  let leftTime = 0; // the same, for the place he is just leaving
   let grab = 0; // 0 book on the desk, 1 in his hands
   let writing = 0;
   const gaze = { eyeYaw: 0, eyePitch: 0, headYaw: 0, headPitch: 0 };
@@ -155,30 +192,38 @@ export function createMascot(source: Object3D) {
   const viewQ = new Quaternion();
   const roomUp = new Vector3();
 
-  // The desk, seen from his seat.
-  const seat = M.room.desk;
-  const seatQ = new Quaternion().setFromAxisAngle(UP, seat.yaw);
-  const seatInv = seatQ.clone().invert();
-  const fromSeat = (x: number, y: number, z: number, out: Vector3) =>
-    out.set(x - seat.x, y - M.room.floor, z - seat.z).applyQuaternion(seatInv);
+  // The PC desk's textbook, seen from his seat there.
+  const seatHeight = (s: Seat) => M.room.floor + M.seats[s] - M.seats.desk; // he keeps one sitting pose; lower chairs lower him
+  const seatInv = (s: Seat) => new Quaternion().setFromAxisAngle(UP, -M.room[s].yaw);
+  const seen = { desk: seatInv("desk"), study: seatInv("study"), script: seatInv("script") };
+  const fromSeat = (s: Seat, x: number, y: number, z: number, out: Vector3) =>
+    out.set(x - M.room[s].x, y - seatHeight(s), z - M.room[s].z).applyQuaternion(seen[s]);
   const DESK = M.room.deskHeight;
-  const S = M.deskProps.screenplay;
-  const bookRest = fromSeat(M.deskProps.textbook.x + 0.075, DESK + 0.002, M.deskProps.textbook.z, new Vector3());
-  const bookRestQ = seatInv.clone().multiply(new Quaternion().setFromAxisAngle(UP, Math.PI));
+  const TB = M.deskProps.textbook;
+  const bookRest = fromSeat("desk", TB.x + 0.075, DESK + 0.002, TB.z, new Vector3());
+  const bookRestQ = seen.desk.clone().multiply(new Quaternion().setFromAxisAngle(UP, Math.PI));
   const bookHeld = new Vector3(0, 0.95, 0.375);
   const bookHeldQ = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), -0.62).multiply(new Quaternion().setFromAxisAngle(UP, Math.PI));
-  const bookGrip = fromSeat(M.deskProps.textbook.x - 0.06, DESK + 0.05, M.deskProps.textbook.z, new Vector3());
-  const penRest = fromSeat(S.x + 0.055, DESK + 0.019, S.z + 0.01, new Vector3());
-  const penRestQ = seatInv.clone().multiply(new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2));
+  const bookGrip = fromSeat("desk", TB.x - 0.06, DESK + 0.05, TB.z, new Vector3());
+
+  // The paper he writes on, at whichever table: `ahead` and `right` as he reads it.
+  const onPage = (s: Seat, ahead: number, right: number, up: number, out: Vector3) => {
+    const p = M.pages[s];
+    const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+    return fromSeat(s, p.x + fx * ahead - fz * right, p.y + up, p.z + fz * ahead + fx * right, out);
+  };
+  const penRest = new Vector3();
+  const penRestQ = new Quaternion();
+  const lying = new Quaternion().setFromAxisAngle(new Vector3(1, 0, 0), Math.PI / 2);
   const penHeldQ = new Quaternion().setFromUnitVectors(UP, new Vector3(-0.42, 0.8, -0.42).normalize());
-  const leftPage = fromSeat(S.x - 0.045, DESK + 0.05, S.z - 0.1, new Vector3());
+  const leftPage = new Vector3();
   const tip = new Vector3();
 
   const LINES = 4;
   const LINE_SECONDS = 2.1;
   const THINK_SECONDS = 2.6;
   /** Where the pen is on the right-hand page, and how far he has looked up from it. */
-  const penAt = (t: number) => {
+  const penAt = (seat: Seat, t: number) => {
     const cycle = t % (LINES * LINE_SECONDS + THINK_SECONDS);
     const line = Math.min(LINES - 1, Math.floor(cycle / LINE_SECONDS));
     const k = cycle / LINE_SECONDS - line;
@@ -186,10 +231,11 @@ export function createMascot(source: Object3D) {
     const along = k < 0.8 ? k / 0.8 : 1 - smooth((k - 0.8) / 0.2);
     const up = (k > 0.8 && k < 1 ? Math.sin(((k - 0.8) / 0.2) * Math.PI) * 0.012 : 0) + thinking * 0.05;
     const scribble = k < 0.8 && thinking < 0.1 ? 1 : 0;
-    fromSeat(
-      S.x + 0.045 - line * 0.026 + Math.sin(t * 23) * 0.0035 * scribble,
-      DESK + 0.0135 + up,
-      S.z + 0.025 + along * 0.085 + Math.sin(t * 17) * 0.002 * scribble,
+    onPage(
+      seat,
+      0.045 - line * 0.026 + Math.sin(t * 23) * 0.0035 * scribble,
+      0.025 + along * 0.085 + Math.sin(t * 17) * 0.002 * scribble,
+      0.001 + up,
       tip,
     );
     return thinking;
@@ -220,15 +266,30 @@ export function createMascot(source: Object3D) {
     return out;
   };
 
-  /** His body at one of the three places in the bedroom. */
-  const roomBody = (where: Place, t: number, out: Pose): Pose => {
+  /** His body at each of his places in the bedroom. */
+  const roomBody = (where: Place, t: number, out: Pose, here = hereTime): Pose => {
     if (where === "stand") return breathe(STAND, t, out);
     if (where === "wardrobe") {
-      const pull = smooth((wardrobeTime - 0.15) / 1.25) + smooth((wardrobeTime - 1.9) / 0.6);
-      return breathe(wardrobePose(wardrobeTime, pull), t, out, 0.6);
+      const pull = smooth((here - 0.15) / 1.25) + smooth((here - 1.9) / 0.6);
+      return breathe(wardrobePose(here, pull), t, out, 0.6);
+    }
+    if (where === "clock") return breathe(showClockPose(t), t, out, 0.7);
+    if (where === "bed") {
+      lerpPose(LIE, LIE, 0, out);
+      const s = Math.sin(t * 1.15); // slow, deep breaths
+      out.spine[0] -= s * 0.012;
+      out.chest[0] -= s * 0.02;
+      out.head[0] += s * 0.03;
+      return out;
     }
     breathe(SIT, t, out, 0.7);
-    if (grab > 0) {
+    if (where !== "desk") {
+      // These tables reach over his lap: the hands rest above their edge.
+      const y = onPage(where, 0, 0, 0.055, tip).y;
+      out.handL[1] = out.handR[1] = y;
+      out.handL[2] = out.handR[2] = 0.27;
+    }
+    if (where === "desk" && grab > 0) {
       // First the hand goes to the book, then both come up.
       const reach = smooth(grab / 0.4);
       const up = smooth((grab - 0.4) / 0.6);
@@ -241,7 +302,8 @@ export function createMascot(source: Object3D) {
     }
     if (writing > 0) {
       const w = smooth(writing);
-      const thinking = penAt(deskTime);
+      const thinking = penAt(where, deskTime);
+      onPage(where, -0.045, -0.1, 0.0375, leftPage);
       const wristR = [tip.x - 0.062, tip.y + 0.052, tip.z - 0.098];
       const wristL = [leftPage.x + 0.02, leftPage.y + 0.005, leftPage.z - 0.09];
       const write = writePose(deskTime, wristR, wristL);
@@ -253,8 +315,14 @@ export function createMascot(source: Object3D) {
   };
 
   const roomSpot = (where: Place, out: ReturnType<typeof place>) => {
+    if (where === "bed") {
+      const { bed, bedHeight } = M.room;
+      out.position.set(bed.x, bedHeight, bed.z);
+      out.quaternion.copy(lying).invert(); // head toward the pillow, face up
+      return;
+    }
     const p = M.room[where];
-    out.position.set(p.x, M.room.floor, p.z);
+    out.position.set(p.x, isSeat(where) ? seatHeight(where) : M.room.floor, p.z);
     out.quaternion.setFromAxisAngle(UP, p.yaw);
   };
 
@@ -262,16 +330,19 @@ export function createMascot(source: Object3D) {
   const section = (i: number, t: number, w: number, h: number, out: ReturnType<typeof place>, pose: Pose) => {
     if (i === 1 && world.room) {
       const f = flight(hop.t);
+      // Over a chair back or a bed end he comes down from above, and leaves upward.
+      const [low, high] = [restAt(hop.from), restAt(hop.to)];
+      const g = low && high ? smooth(f) : high ? 1 - Math.pow(1 - f, 1.8) : low ? Math.pow(f, 1.8) : f;
       roomSpot(hop.from, out);
       roomSpot(hop.to, c);
-      out.position.lerp(c.position, f);
+      out.position.lerp(c.position, g);
       out.quaternion.slerp(c.quaternion, smooth(f));
       out.position.applyMatrix4(world.room.holder.matrixWorld).applyMatrix4(view);
       out.quaternion.premultiply(world.room.holder.getWorldQuaternion(q)).premultiply(viewQ);
       if (hop.t >= 1) return void roomBody(hop.to, t, pose);
-      roomBody(hop.from, t, bodyC);
+      roomBody(hop.from, t, bodyC, leftTime);
       const end = roomBody(hop.to, t, {} as Pose);
-      jumpPose(hop.t, bodyC, end, pose, hop.from === "desk" ? "from" : hop.to === "desk" ? "to" : undefined);
+      jumpPose(hop.t, bodyC, end, pose, low, high);
       return;
     }
     if (i <= 1) {
@@ -396,32 +467,40 @@ export function createMascot(source: Object3D) {
       world.present = entered >= 1 && at === 1;
 
       // ---------- What he does in the bedroom ----------
-      const want: Place = world.activeObject === "pc" ? "desk" : world.activeObject === "wardrobe" ? "wardrobe" : "stand";
+      const want: Place = world.activeObject ? PLACE_OF[world.activeObject] : "stand";
       if (at === 1 && entered >= 1) {
-        const leaving = want !== "desk" || goal !== 1;
-        const atDesk = hop.t >= 1 && hop.to === "desk";
+        const leaving = want !== hop.to || goal !== 1;
+        const atDesk = hop.t >= 1 && isSeat(hop.to);
         const step = reduced ? 1 : dt / (goal !== 1 ? M.hopSeconds * 0.7 : M.hopSeconds);
         if (hop.t < 1) {
           const back = want === hop.from;
           hop.t = clamp(hop.t + (back ? -step : step), 0, 1);
-          if (hop.t <= 0) hop = { from: hop.from, to: hop.from, t: 1 };
+          if (hop.t <= 0) {
+            hop = { from: hop.from, to: hop.from, t: 1 };
+            hereTime = leftTime;
+          }
         } else if (want !== hop.to && goal === 1 && grab < 0.02 && writing < 0.02) {
           hop = { from: hop.to, to: want, t: 0 };
+          leftTime = hereTime;
+          hereTime = 0;
         }
         if (atDesk) {
           deskTime += dt;
-          const reading = !leaving && deskTime > 0.35 && deskTime < M.readSeconds;
+          const readUntil = hop.to === "desk" ? M.readSeconds : 0.1;
+          const reading = hop.to === "desk" && !leaving && deskTime > 0.35 && deskTime < readUntil;
           grab = toward(grab, reading ? 1 : 0, reduced ? 1 : dt / (leaving ? 0.45 : 1.15));
-          writing = toward(writing, !leaving && !reading && deskTime > M.readSeconds && grab < 0.25 ? 1 : 0, reduced ? 1 : dt / (leaving ? 0.3 : 0.8));
-        } else if (hop.t < 1 && hop.to === "desk") deskTime = 0;
-        if (hop.to === "wardrobe" && hop.t >= 1) wardrobeTime += dt;
-        else if (hop.to === "wardrobe") wardrobeTime = 0;
+          writing = toward(writing, !leaving && !reading && deskTime > readUntil && grab < 0.25 ? 1 : 0, reduced ? 1 : dt / (leaving ? 0.3 : 0.8));
+        } else if (hop.t < 1 && isSeat(hop.to)) deskTime = 0;
+        if (hop.t >= 1) hereTime += dt;
       } else if (at <= 0 || at >= 2) {
         hop = { from: "stand", to: "stand", t: 1 };
-        deskTime = wardrobeTime = grab = writing = 0;
+        deskTime = hereTime = grab = writing = 0;
       }
-      const busyDesk = hop.to === "desk" && hop.t >= 1;
-      if (hop.t < 1 || busyDesk || (hop.to === "wardrobe" && at === 1)) moving.push(true);
+      const busyDesk = isSeat(hop.to) && hop.t >= 1;
+      const asleep = at === 1 && hop.to === "bed" && hop.t >= 1;
+      uShut.value = toward(uShut.value, asleep && hereTime > 0.35 ? 1 : 0, reduced ? 1 : dt / (asleep ? 0.7 : 0.2));
+      lids.forEach((lid) => (lid.visible = uShut.value > 0.85));
+      if (hop.t < 1 || busyDesk || (hop.to === "wardrobe" && at === 1) || (asleep && hereTime < 1.5)) moving.push(true);
       if (at === 2) aside = toward(aside, world.projectOpen ? 1 : 0, reduced ? 1 : dt / M.hopSeconds);
       else if (at <= 1 || at >= 3) aside = 0;
       if (aside > 0 && aside < 1) moving.push(true);
@@ -452,7 +531,7 @@ export function createMascot(source: Object3D) {
         now.position.lerpVectors(a.position, b.position, f);
         now.quaternion.slerpQuaternions(a.quaternion, b.quaternion, smooth(f));
         lift = 4 * f * (1 - f) * lifts[i] * 2 * TAN * -now.position.z;
-        jumpPose(p, bodyA, bodyB, body, i === 1 && hop.to === "desk" ? "from" : i === 0 && hop.to === "desk" ? "to" : undefined);
+        jumpPose(p, bodyA, bodyB, body, i === 1 ? restAt(hop.to) : undefined, i === 0 ? restAt(hop.to) : undefined);
       }
       figure.position.copy(now.position);
       figure.position.y += lift;
@@ -461,9 +540,12 @@ export function createMascot(source: Object3D) {
       let hopLift = 0;
       if (at === 1 && hop.t < 1) {
         const g = flight(hop.t);
-        const top = hop.from === "desk" || hop.to === "desk" ? M.hopHeight.desk : M.hopHeight.wardrobe;
+        const top = Math.max(M.hopHeight[hop.from], M.hopHeight[hop.to]);
         hopLift = 4 * g * (1 - g) * top;
         figure.position.addScaledVector(roomUp, hopLift);
+      } else if (asleep && !reduced) {
+        // The mattress gives a little.
+        figure.position.addScaledVector(roomUp, -0.035 * Math.sin(hereTime * 15) * Math.exp(-5 * hereTime));
       }
       // A touch of stretch on take-off, a touch of squash on landing.
       const stretch = body.extra[4];
@@ -505,12 +587,14 @@ export function createMascot(source: Object3D) {
       // Activities have his eyes; in the air he only half follows.
       let free = 1 - 0.6 * Math.sin(Math.PI * clamp(p, 0, 1));
       let down = 0;
-      if (at === 1 && hop.to === "desk") {
-        const thinking = writing > 0.5 ? penAt(deskTime) : 0;
+      if (at === 1 && isSeat(hop.to)) {
+        const thinking = writing > 0.5 ? penAt(hop.to, deskTime) : 0;
         free = hop.t < 1 ? 0.3 : thinking;
         down = Math.max(grab, writing) * (1 - thinking) * 0.16;
+      } else if (at === 1 && hop.to === "bed") {
+        free = 0;
       } else if (at === 1 && hop.to === "wardrobe") {
-        free = smooth((wardrobeTime - 1.8) / 0.6);
+        free = smooth((hereTime - 1.8) / 0.6);
       }
       yaw *= free;
       pitch = pitch * free + down;
@@ -542,14 +626,14 @@ export function createMascot(source: Object3D) {
       // ---------- What he holds ----------
       const seated = at === 1 && busyDesk;
       const holdsBook = seated && grab > 0.4;
-      const holdsPen = seated && writing > 0;
+      const holdsPen = seated && writing > 0 && isSeat(hop.to) ? hop.to : null;
       if (world.holding.textbook !== holdsBook || world.holding.pen !== holdsPen) {
         world.holding.textbook = holdsBook;
         world.holding.pen = holdsPen;
         world.redrawRoom();
       }
       textbook.root.visible = holdsBook;
-      pen.visible = holdsPen;
+      pen.visible = holdsPen !== null;
       if (holdsBook) {
         const k = smooth((grab - 0.4) / 0.6);
         textbook.root.position.lerpVectors(bookRest, bookHeld, k);
@@ -558,7 +642,9 @@ export function createMascot(source: Object3D) {
         textbook.open(smooth((grab - 0.72) / 0.28) * 0.97);
       }
       if (holdsPen) {
-        penAt(deskTime);
+        penAt(holdsPen, deskTime);
+        onPage(holdsPen, 0.055, 0.01, 0.0065, penRest);
+        penRestQ.copy(seen[holdsPen]).multiply(q.setFromAxisAngle(UP, M.pages[holdsPen].yaw + Math.PI / 2)).multiply(lying);
         const k = smooth((writing - 0.35) / 0.65);
         pen.position.lerpVectors(penRest, tip, k);
         pen.quaternion.slerpQuaternions(penRestQ, penHeldQ, k);
@@ -566,7 +652,8 @@ export function createMascot(source: Object3D) {
 
       // ---------- Ground, light, furniture in front of him ----------
       const grounded = at <= 1 ? 1 : Math.max(0, 1 - (at - 1) * 4);
-      shade.opacity = grounded * Math.max(0, 1 - (lift + hopLift) / 0.7) * MathUtils.lerp(0.85, 0.6, clamp(at, 0, 1));
+      const lies = (hop.to === "bed" ? flight(hop.t) : 0) + (hop.from === "bed" ? 1 - flight(hop.t) : 0);
+      shade.opacity = (1 - Math.min(1, lies)) * grounded * Math.max(0, 1 - (lift + hopLift) / 0.7) * MathUtils.lerp(0.85, 0.6, clamp(at, 0, 1));
       shadow.visible = shade.opacity > 0.01;
       shadow.position.copy(now.position).addScaledVector(v.set(0, 0.006, 0).applyQuaternion(now.quaternion), 1);
       shadow.quaternion.copy(now.quaternion);
@@ -609,8 +696,10 @@ export function createMascot(source: Object3D) {
       disposeTree(shadow);
       disposeTree(textbook.root);
       disposeTree(pen);
+      lids.forEach(disposeTree);
       world.present = false;
-      world.holding.textbook = world.holding.pen = false;
+      world.holding.textbook = false;
+      world.holding.pen = null;
       world.redrawRoom();
     },
   };

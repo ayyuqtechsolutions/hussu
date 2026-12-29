@@ -5,7 +5,7 @@ import type { BedroomEnvironmentContent } from "@/types/environment";
  * box and the notepad) lives here, so it can be edited in one place.
  *
  * The notepad's numbered list is not here on purpose: it is generated from
- * the four interactive objects in bedroomObjects.ts (their `guideLabel`), so
+ * the interactive objects in bedroomObjects.ts (their `guideLabel`), so
  * it can never disagree with what is actually clickable in the room.
  *
  * Temporary text: replace it freely.

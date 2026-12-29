@@ -1,5 +1,5 @@
-/** The four interactive areas of the bedroom. */
-export type BedroomObjectId = "pc" | "study" | "script" | "wardrobe";
+/** The interactive areas of the bedroom. */
+export type BedroomObjectId = "pc" | "study" | "script" | "wardrobe" | "clock" | "bed";
 
 /** Space the info panel takes up, so the camera can keep the object clear of it. */
 export interface PanelInset {

@@ -2,7 +2,7 @@ import type { BedroomObjectId } from "@/types/interaction";
 import type { MascotAnchors, MascotEventType } from "@/types/mascotEvents";
 
 /**
- * Everything about the four interactive areas lives here: which node in the
+ * Everything about the interactive areas lives here: which node in the
  * GLB it is, the text in its panel, how the camera frames it and which
  * mascot event it fires. Edit the `panel` text freely; it is the only
  * place the copy exists.
@@ -12,6 +12,8 @@ export interface BedroomObjectConfig {
   id: BedroomObjectId;
   /** Exact node name in bedroom_diorama.glb. Everything below it belongs to the object. */
   rootName: string;
+  /** Other nodes that belong to it too, for objects the file does not keep in one group. */
+  parts?: readonly string[];
   /** Name shown in the notepad's numbered guide next to the room. */
   guideLabel: string;
   panel: {
@@ -20,6 +22,8 @@ export interface BedroomObjectConfig {
     body: readonly string[];
     /** Optional highlighted line under the text. */
     detail?: { label: string; title: string };
+    /** Shows the visitor's own current time and date. */
+    liveTime?: boolean;
   };
   /** Camera view when selected. Angles in degrees: azimuth 0 = looking from the front, negative = from the left. */
   view: {
@@ -62,7 +66,8 @@ export const BEDROOM_OBJECTS: Record<BedroomObjectId, BedroomObjectConfig> = {
       heading: "Student",
       body: ["This table represents me as a student."],
     },
-    view: { azimuth: -38, polar: 58, fill: 0.8 },
+    // From his left side, so his face and the notebook show while he studies (it was -38, behind his back).
+    view: { azimuth: -76, polar: 62, fill: 0.8, targetOffset: [0, 0.12, 0.2] },
     mascot: {
       event: "study",
       anchors: {
@@ -83,7 +88,8 @@ export const BEDROOM_OBJECTS: Record<BedroomObjectId, BedroomObjectConfig> = {
       ],
       detail: { label: "Short film", title: "TIME HAPPENS" },
     },
-    view: { azimuth: -55, polar: 58, fill: 0.8 },
+    // From his left side, for the same reason (it was -55).
+    view: { azimuth: -80, polar: 62, fill: 0.76, targetOffset: [0, 0.15, 0.3] },
     mascot: {
       event: "write-script",
       anchors: {
@@ -111,6 +117,35 @@ export const BEDROOM_OBJECTS: Record<BedroomObjectId, BedroomObjectConfig> = {
         props: ["WARDROBE_DOOR_L", "WARDROBE_DOOR_R"],
       },
     },
+  },
+  clock: {
+    id: "clock",
+    rootName: "WALL_CLOCK",
+    guideLabel: "WALL CLOCK",
+    panel: { heading: "Current time", body: [], liveTime: true },
+    view: { azimuth: -82, polar: 80, fill: 0.3, targetOffset: [0, -0.12, -0.12] },
+    mascot: { event: "check-time", anchors: { root: "WALL_CLOCK" } },
+  },
+  bed: {
+    id: "bed",
+    rootName: "BED_FRAME",
+    parts: [
+      "BED_MATTRESS",
+      "BED_BEDSHEET",
+      "BED_BLANKET",
+      "BED_HEADBOARD_CUSHION",
+      "BED_PILLOW_1",
+      "BED_PILLOW_2",
+      "BED_PILLOW_3",
+      "BED_PILLOW_4",
+    ],
+    guideLabel: "BED",
+    panel: {
+      heading: "Recharge",
+      body: ["Even developers and storytellers need some sleep."],
+    },
+    view: { azimuth: -32, polar: 50, fill: 0.85 },
+    mascot: { event: "sleep", anchors: { root: "BED_FRAME", props: ["BED_PILLOW_2"] } },
   },
 };
 

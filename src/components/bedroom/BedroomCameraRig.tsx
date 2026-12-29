@@ -123,8 +123,8 @@ export function BedroomCameraRig({
   const subjects = useMemo(() => {
     const out = new Map<BedroomObjectId, ReturnType<typeof measureSubject>>();
     for (const config of Object.values(BEDROOM_OBJECTS)) {
-      const root = registry.get(config.rootName);
-      if (root) out.set(config.id, measureSubject(root));
+      const parts = [config.rootName, ...(config.parts ?? [])].flatMap((name) => registry.get(name) ?? []);
+      if (parts.length > 0) out.set(config.id, measureSubject(...parts));
     }
     return out;
   }, [registry]);

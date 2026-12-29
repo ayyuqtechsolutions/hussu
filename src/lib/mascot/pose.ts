@@ -111,6 +111,21 @@ export const SIT: Pose = {
   ...seated(0),
   extra: [0.35, 0.35, 0.3, 0.3, 1],
 };
+/** Flat on his back, arms beside him, toes up; drawn standing, the bed lays him down. */
+export const LIE = both(
+  { hand: [0.285, 0.85, -0.045], elbow: [1, 0, -0.35], fingers: [0.03, -1, 0.03], palm: [-0.9, 0, -0.35] },
+  { foot: [0.1, 0.075, -0.02], knee: [0.12, 0, 1] },
+  { hip: [0, 0.826, 0], hipR: [0, 0, 0], spine: [0.05, 0, 0], chest: [0.05, 0, 0], head: [0.1, 0, 0] },
+  [0.22, 0.22, 0.35, 0.35, 1],
+);
+/** Beside the wall clock, showing it. */
+export const showClockPose = (t: number): Pose => ({
+  ...STAND,
+  spine: [0, 0, -0.03], chest: [0, 0.05, -0.03], head: [0, 0, 0.05],
+  handL: [0.41, 1.34 + Math.sin(t * 1.6) * 0.012, 0.12], elbowL: [0.5, -1, -0.2], fingersL: [0.35, 0.95, 0], palmL: [0.1, 0, 1],
+  extra: [0, 0, 0.08, 0.25, 1],
+});
+
 /** Holding the open textbook up in both hands. */
 export const readPose = (t: number): Pose => ({
   ...SIT,
@@ -170,19 +185,31 @@ const LOWER: Pose = {
 };
 const SETTLE: Pose = { ...SIT, hip: [0, SEAT + 0.115, 0], spine: [0.2, 0, 0], head: [-0.1, 0, 0] };
 
+const LEAN_BACK: Pose = {
+  ...LIE,
+  handL: [0.62, 1.15, 0.05], fingersL: [0.9, 0.2, 0], handR: [-0.62, 1.15, 0.05], fingersR: [-0.9, 0.2, 0],
+  footL: [0.12, 0.13, 0.08], footR: [-0.12, 0.17, 0.1],
+};
+const FLOP: Pose = { ...LEAN_BACK, handL: [0.52, 1.0, -0.03], handR: [-0.52, 1.0, -0.03], footL: LIE.footL, footR: LIE.footR };
+const GET_UP: Pose = { ...LIE, spine: [0.45, 0, 0], chest: [0.35, 0, 0], handL: [0.4, 0.95, 0.12], handR: [-0.4, 0.95, 0.12] };
+
+/** What he takes off from or comes down on, when that is not the floor. */
+export type Rest = "seat" | "lie" | undefined;
+
 /**
  * The body through a jump, `p` 0..1: gathers himself, springs, flies, reaches
  * for the ground, absorbs the landing. A pure function of `p`, so a jump that
  * is called off simply plays back to where it started.
  */
-export function jumpPose(p: number, from: Pose, to: Pose, out: Pose, seat?: "from" | "to"): Pose {
+export function jumpPose(p: number, from: Pose, to: Pose, out: Pose, start?: Rest, end?: Rest): Pose {
   const keys: [number, Pose][] = [
     [0, from],
-    [0.15, seat === "from" ? PUSH_OFF : CROUCH],
+    // On a chair the hands stay where the table lets them.
+    [0.15, start === "seat" ? { ...PUSH_OFF, handL: from.handL, handR: from.handR } : start === "lie" ? GET_UP : CROUCH],
     [0.27, LAUNCH],
     [0.48, AIR],
-    [0.72, seat === "to" ? LOWER : REACH],
-    [0.85, seat === "to" ? SETTLE : LANDED],
+    [0.72, end === "seat" ? LOWER : end === "lie" ? LEAN_BACK : REACH],
+    [0.85, end === "seat" ? { ...SETTLE, handL: to.handL, handR: to.handR } : end === "lie" ? FLOP : LANDED],
     [1, to],
   ];
   let i = 0;

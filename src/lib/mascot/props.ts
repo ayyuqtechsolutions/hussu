@@ -1,6 +1,7 @@
 import {
   BoxGeometry,
   CanvasTexture,
+  CatmullRomCurve3,
   ConeGeometry,
   CylinderGeometry,
   DoubleSide,
@@ -13,6 +14,8 @@ import {
   SRGBColorSpace,
   SphereGeometry,
   TorusGeometry,
+  TubeGeometry,
+  Vector3,
   type BufferGeometry,
   type Object3D,
 } from "three";
@@ -279,6 +282,30 @@ export function createOutfits(): Outfits {
       }
     },
   };
+}
+
+/**
+ * A closed eyelid with its lashes, for when he sleeps; origin at the middle of
+ * the eyeball. `side` is 1 for his left eye. It also covers the inner corner,
+ * where the eye socket is open.
+ */
+export function createEyelid(side: 1 | -1): Group {
+  const root = new Group();
+  const [X, Y, Z] = [0.0285, 0.0215, 0.0238];
+  const dx = -side * 0.0045;
+  const lid = part(root, new SphereGeometry(1, 20, 14), mat("#c18a68", 0.8), dx, 0, -0.0015);
+  lid.scale.set(X, Y, Z);
+  // The lashes follow the lid's surface in a gentle downward curve.
+  const curve = new CatmullRomCurve3(
+    [-1, -0.6, -0.2, 0.2, 0.6, 1].map((k) => {
+      const x = k * 0.0205;
+      const y = -0.0035 - 0.0055 * (1 - k * k);
+      const z = Z * Math.sqrt(Math.max(0, 1 - (x / X) ** 2 - (y / Y) ** 2));
+      return new Vector3(dx + x, y, z - 0.0012);
+    }),
+  );
+  part(root, new TubeGeometry(curve, 20, 0.0012, 6), mat("#2a1a12", 0.9));
+  return root;
 }
 
 /** A round, soft contact shadow. */

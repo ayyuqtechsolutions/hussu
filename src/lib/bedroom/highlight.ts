@@ -1,5 +1,5 @@
 import gsap from "gsap";
-import type { Color, Material, Mesh, MeshStandardMaterial } from "three";
+import type { Color, Material, Mesh, MeshStandardMaterial, Object3D } from "three";
 import { BEDROOM_INTERACTION, BEDROOM_OBJECTS } from "@/config/bedroomObjects";
 import type { BedroomObjectId } from "@/types/interaction";
 import type { BedroomObjectRegistry } from "@/types/bedroom";
@@ -15,7 +15,7 @@ interface Tracked {
  * small share of its own albedo, so every object keeps its hue and only gets
  * a touch brighter.
  *
- * Materials used by the four interactive objects are cloned once (same
+ * Materials used by the interactive objects are cloned once (same
  * values, same names) so highlighting one never lights up something else
  * that happens to share a material. Everything is restored on dispose.
  */
@@ -33,12 +33,12 @@ export function createHighlighter(
   const groups = new Map<BedroomObjectId, Tracked[]>();
 
   for (const config of Object.values(BEDROOM_OBJECTS)) {
-    const root = registry.get(config.rootName);
-    if (!root) continue;
+    const roots = [config.rootName, ...(config.parts ?? [])].flatMap((name) => registry.get(name) ?? []);
+    if (roots.length === 0) continue;
     const tracked: Tracked[] = [];
     const clones = new Map<Material, MeshStandardMaterial>();
 
-    root.traverse((obj) => {
+    const track = (obj: Object3D) => {
       const mesh = obj as Mesh;
       if (!mesh.isMesh || Array.isArray(mesh.material)) return;
       let material = mesh.material as MeshStandardMaterial;
@@ -63,7 +63,8 @@ export function createHighlighter(
           intensity: Math.max(material.emissiveIntensity, 1),
         });
       }
-    });
+    };
+    roots.forEach((root) => root.traverse(track));
     groups.set(config.id, tracked);
   }
 

@@ -4,7 +4,7 @@ import { BEDROOM_OBJECT_IDS, BEDROOM_OBJECTS } from "@/config/bedroomObjects";
 import type { InteractionStore } from "@/lib/bedroom/interactionStore";
 
 /**
- * Keyboard and screen-reader route to the four areas (the 3D room itself can
+ * Keyboard and screen-reader route to the areas (the 3D room itself can
  * only be clicked). Invisible until it receives focus.
  */
 export function BedroomObjectNav({ store }: { store: InteractionStore }) {

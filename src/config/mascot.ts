@@ -44,8 +44,24 @@ export const MASCOT = {
     desk: { x: 1.36, z: 0.735, yaw: 1.7 },
     /** Beside the wardrobe, outside the reach of its doors. */
     wardrobe: { x: -0.54, z: -1.45, yaw: -1.12 },
-    seatHeight: 0.57,
+    /** On the study table's chair, and on the director's chair; both face their table. */
+    study: { x: -1.305, z: -0.2, yaw: 3.021 },
+    script: { x: -1.355, z: 1.93, yaw: 3.321 },
+    /** Beside the wall clock. */
+    clock: { x: 2.02, z: 1.6, yaw: -1.45 },
+    /** On his back on the bed: his heels, with his head on the right-hand pillow. */
+    bed: { x: 0.9, z: -0.57 },
+    /** The mattress carries his back at this height. */
+    bedHeight: 0.6,
     deskHeight: 0.762,
+  },
+  /** Seat heights of the three chairs. */
+  seats: { desk: 0.57, study: 0.54, script: 0.5 },
+  /** What he writes on at each table: the middle of the paper, its height, and which way he reads it. */
+  pages: {
+    desk: { x: 1.878, y: 0.7745, z: 0.675, yaw: 1.5708 },
+    study: { x: -1.28, y: 0.7915, z: -0.67, yaw: 3.1416 },
+    script: { x: -1.42, y: 0.7905, z: 1.405, yaw: 3.1416 },
   },
 
   /** On the PC desk, in the room's metres. The screenplay lies in front of the keyboard. */
@@ -55,7 +71,7 @@ export const MASCOT = {
     textbook: { x: 1.9, z: 0.425 },
   },
   /** How high he hops, in metres. */
-  hopHeight: { desk: 1.05, wardrobe: 0.8 },
+  hopHeight: { stand: 0, desk: 1.05, study: 1.2, script: 1, wardrobe: 0.8, clock: 0.6, bed: 0.95 },
   /** The wardrobe waits this long, so he is there to open it (seconds). */
   wardrobeWait: 1.35,
   /** He starts reading, then lays the book down and writes (seconds at the desk). */

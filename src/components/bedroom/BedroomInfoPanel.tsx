@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef } from "react";
+import { LiveTime } from "@/components/bedroom/LiveTime";
 import { BEDROOM_OBJECTS } from "@/config/bedroomObjects";
 import { useInteraction } from "@/hooks/useInteraction";
 import { useRetainedValue } from "@/hooks/useRetainedValue";
@@ -74,11 +75,15 @@ export function BedroomInfoPanel({ store }: { store: InteractionStore }) {
         </h2>
         <span aria-hidden className="mt-5 block h-px w-12 bg-ink/60" />
 
-        <div className="mt-5 max-w-[34ch] space-y-4 font-sans text-[0.98rem] leading-relaxed text-ink/80">
-          {panel.body.map((paragraph) => (
-            <p key={paragraph}>{paragraph}</p>
-          ))}
-        </div>
+        {panel.body.length > 0 && (
+          <div className="mt-5 max-w-[34ch] space-y-4 font-sans text-[0.98rem] leading-relaxed text-ink/80">
+            {panel.body.map((paragraph) => (
+              <p key={paragraph}>{paragraph}</p>
+            ))}
+          </div>
+        )}
+
+        {panel.liveTime && <LiveTime />}
 
         {panel.detail && (
           <div className="mt-7 border-t border-line pt-5">

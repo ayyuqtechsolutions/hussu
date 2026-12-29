@@ -9,6 +9,8 @@ export type MascotEventType =
   | "study"
   | "write-script"
   | "wardrobe"
+  | "check-time"
+  | "sleep"
   | "idle";
 
 /** Names of GLB nodes the mascot can use to position itself. All exist in the room file. */
